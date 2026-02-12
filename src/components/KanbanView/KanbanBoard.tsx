@@ -108,8 +108,17 @@ export function KanbanBoard({ onSelectTask, refreshKey }: KanbanBoardProps) {
     const { active, over } = event;
     if (!over) return;
 
-    // Determine the target status (the droppable is the column status)
-    const targetStatus = over.id as TaskStatus;
+    // Determine the target status — over.id may be a column status or a card id
+    let targetStatus: TaskStatus;
+    if ((TASK_STATUSES as readonly string[]).includes(over.id as string)) {
+      targetStatus = over.id as TaskStatus;
+    } else {
+      // Dropped over a card — resolve the column from that card's current status
+      const overTask = tasks.find((t) => t.id === over.id);
+      if (!overTask) return;
+      targetStatus = overTask.status;
+    }
+
     const task = tasks.find((t) => t.id === active.id);
     if (!task || task.status === targetStatus) return;
 
