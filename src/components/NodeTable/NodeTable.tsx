@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { ChevronUp, ChevronDown, ChevronsUpDown, Search } from 'lucide-react';
+import { ChevronUp, ChevronDown, ChevronsUpDown, Search, CalendarDays } from 'lucide-react';
 import {
   api,
   NODE_TYPES,
@@ -17,7 +17,7 @@ interface NodeTableProps {
   refreshKey: number;
 }
 
-type SortField = 'type' | 'title' | 'status' | 'priority';
+type SortField = 'type' | 'title' | 'status' | 'priority' | 'targetDate';
 type SortDir = 'asc' | 'desc';
 
 const PAGE_SIZES = [25, 50, 100] as const;
@@ -31,6 +31,9 @@ export function NodeTable({ onSelectNode, refreshKey }: NodeTableProps) {
   const [typeFilter, setTypeFilter] = useState<NodeType | ''>('');
   const [searchQuery, setSearchQuery] = useState('');
   const [searchDebounced, setSearchDebounced] = useState('');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [showDateFilter, setShowDateFilter] = useState(false);
 
   // Pagination
   const [pageSize, setPageSize] = useState<number>(25);
@@ -49,7 +52,7 @@ export function NodeTable({ onSelectNode, refreshKey }: NodeTableProps) {
   // Reset offset when filters change
   useEffect(() => {
     setOffset(0);
-  }, [typeFilter, searchDebounced, pageSize]);
+  }, [typeFilter, searchDebounced, pageSize, dateFrom, dateTo]);
 
   const fetchNodes = useCallback(async () => {
     setLoading(true);
@@ -88,8 +91,19 @@ export function NodeTable({ onSelectNode, refreshKey }: NodeTableProps) {
     }
   };
 
+  // Client-side date range filter
+  const dateFiltered = nodes.filter((node) => {
+    if (!dateFrom && !dateTo) return true;
+    if (node.type !== 'goal') return !dateFrom && !dateTo ? true : false;
+    const td = node.targetDate;
+    if (!td) return false;
+    if (dateFrom && td < dateFrom) return false;
+    if (dateTo && td > dateTo) return false;
+    return true;
+  });
+
   // Client-side sort
-  const sorted = [...nodes].sort((a, b) => {
+  const sorted = [...dateFiltered].sort((a, b) => {
     const dir = sortDir === 'asc' ? 1 : -1;
     switch (sortField) {
       case 'type':
@@ -105,6 +119,14 @@ export function NodeTable({ onSelectNode, refreshKey }: NodeTableProps) {
         const pa = a.type === 'feature' ? (a.priority ?? 999) : 999;
         const pb = b.type === 'feature' ? (b.priority ?? 999) : 999;
         return (pa - pb) * dir;
+      }
+      case 'targetDate': {
+        const da = a.type === 'goal' ? (a.targetDate ?? '') : '';
+        const db = b.type === 'goal' ? (b.targetDate ?? '') : '';
+        if (!da && !db) return 0;
+        if (!da) return 1;
+        if (!db) return -1;
+        return da.localeCompare(db) * dir;
       }
       default:
         return 0;
@@ -144,7 +166,43 @@ export function NodeTable({ onSelectNode, refreshKey }: NodeTableProps) {
             <option key={t} value={t}>{NODE_TYPE_LABELS[t]}</option>
           ))}
         </select>
+        <button
+          className={`${styles.dateFilterBtn} ${(dateFrom || dateTo) ? styles.dateFilterActive : ''}`}
+          onClick={() => setShowDateFilter(!showDateFilter)}
+          title="Filter by target date range"
+        >
+          <CalendarDays size={14} />
+          Target Date
+          {(dateFrom || dateTo) && (
+            <span
+              className={styles.clearDateFilter}
+              onClick={(e) => { e.stopPropagation(); setDateFrom(''); setDateTo(''); }}
+              title="Clear date filter"
+            >
+              &times;
+            </span>
+          )}
+        </button>
       </div>
+
+      {showDateFilter && (
+        <div className={styles.dateFilterRow}>
+          <label className={styles.dateFilterLabel}>From</label>
+          <input
+            className={styles.dateInput}
+            type="date"
+            value={dateFrom}
+            onChange={(e) => setDateFrom(e.target.value)}
+          />
+          <label className={styles.dateFilterLabel}>To</label>
+          <input
+            className={styles.dateInput}
+            type="date"
+            value={dateTo}
+            onChange={(e) => setDateTo(e.target.value)}
+          />
+        </div>
+      )}
 
       <div className={styles.tableContainer}>
         <table className={styles.table}>
@@ -163,17 +221,20 @@ export function NodeTable({ onSelectNode, refreshKey }: NodeTableProps) {
               <th onClick={() => handleSort('priority')} style={{ width: 90 }}>
                 Priority <SortIcon field="priority" />
               </th>
+              <th onClick={() => handleSort('targetDate')} style={{ width: 120 }}>
+                Target Date <SortIcon field="targetDate" />
+              </th>
               <th style={{ width: 200 }}>ID</th>
             </tr>
           </thead>
           <tbody>
             {loading && nodes.length === 0 ? (
               <tr>
-                <td colSpan={6} className={styles.emptyState}>Loading...</td>
+                <td colSpan={7} className={styles.emptyState}>Loading...</td>
               </tr>
             ) : sorted.length === 0 ? (
               <tr>
-                <td colSpan={6} className={styles.emptyState}>
+                <td colSpan={7} className={styles.emptyState}>
                   No nodes found. Create one to get started.
                 </td>
               </tr>
@@ -190,6 +251,11 @@ export function NodeTable({ onSelectNode, refreshKey }: NodeTableProps) {
                   </td>
                   <td>
                     {node.type === 'feature' ? (node.priority ?? '—') : '—'}
+                  </td>
+                  <td className={styles.dateCell}>
+                    {node.type === 'goal' && node.targetDate
+                      ? new Date(node.targetDate + 'T00:00:00').toLocaleDateString()
+                      : '—'}
                   </td>
                   <td className={styles.idCell}>{node.id.slice(0, 8)}...</td>
                 </tr>

@@ -19,6 +19,8 @@ interface NodeFormData {
   type: NodeType;
   title: string;
   description: string;
+  // Goal
+  targetDate: string;
   // Feature
   priority: string;
   // Requirement
@@ -38,6 +40,7 @@ function emptyForm(type: NodeType): NodeFormData {
     type,
     title: '',
     description: '',
+    targetDate: '',
     priority: '',
     acceptanceCriteria: '',
     status: 'backlog',
@@ -54,7 +57,7 @@ function formToRequest(form: NodeFormData): CreateNodeRequest {
     case 'vision':
       return { type: 'vision', title: form.title, description: form.description || undefined };
     case 'goal':
-      return { type: 'goal', title: form.title, description: form.description || undefined };
+      return { type: 'goal', title: form.title, description: form.description || undefined, targetDate: form.targetDate || undefined };
     case 'feature':
       return {
         type: 'feature',
@@ -277,6 +280,18 @@ export function CreateNodeDialog({ open, onOpenChange, onCreated }: CreateNodeDi
                       )}
 
                       {/* Type-specific fields */}
+                      {form.type === 'goal' && (
+                        <div className={styles.formGroup}>
+                          <label className={styles.label}>Target Date</label>
+                          <input
+                            className={styles.input}
+                            type="date"
+                            value={form.targetDate}
+                            onChange={(e) => updateForm(i, { targetDate: e.target.value })}
+                          />
+                        </div>
+                      )}
+
                       {form.type === 'feature' && (
                         <div className={styles.formGroup}>
                           <label className={styles.label}>Priority (lower = higher)</label>

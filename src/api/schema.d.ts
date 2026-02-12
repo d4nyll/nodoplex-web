@@ -215,6 +215,11 @@ export interface components {
             type: "goal";
             title: string;
             description?: string;
+            /**
+             * Format: date
+             * @description Target completion date for the goal (YYYY-MM-DD)
+             */
+            targetDate?: string;
         };
         Feature: {
             /** Format: uuid */
@@ -307,6 +312,11 @@ export interface components {
             type: "goal";
             title: string;
             description?: string;
+            /**
+             * Format: date
+             * @description Target completion date for the goal (YYYY-MM-DD)
+             */
+            targetDate?: string;
         };
         CreateFeature: {
             /**
@@ -358,6 +368,11 @@ export interface components {
             /** @description Only applicable for Requirement nodes */
             acceptanceCriteria?: string;
             status?: components["schemas"]["TaskStatus"];
+            /**
+             * Format: date
+             * @description Only applicable for Goal nodes (YYYY-MM-DD)
+             */
+            targetDate?: string;
             /** @description Only applicable for GitRef nodes */
             repo?: string;
             refType?: components["schemas"]["GitRefKind"];

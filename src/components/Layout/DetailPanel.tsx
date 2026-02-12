@@ -40,6 +40,8 @@ export function DetailPanel({ nodeId, onClose, onDeleted, onUpdated, onNavigate 
   const [editPriority, setEditPriority] = useState('');
   const [editAcceptanceCriteria, setEditAcceptanceCriteria] = useState('');
   const [editStatus, setEditStatus] = useState('');
+  // Goal fields
+  const [editTargetDate, setEditTargetDate] = useState('');
   // GitRef fields
   const [editRepo, setEditRepo] = useState('');
   const [editRef, setEditRef] = useState('');
@@ -64,6 +66,7 @@ export function DetailPanel({ nodeId, onClose, onDeleted, onUpdated, onNavigate 
           setEditTitle(n.title);
           setEditDescription(n.description ?? '');
         }
+        if (n.type === 'goal') setEditTargetDate(n.targetDate ?? '');
         if (n.type === 'feature') setEditPriority(n.priority?.toString() ?? '');
         if (n.type === 'requirement') setEditAcceptanceCriteria(n.acceptanceCriteria ?? '');
         if (n.type === 'task') setEditStatus(n.status);
@@ -98,6 +101,9 @@ export function DetailPanel({ nodeId, onClose, onDeleted, onUpdated, onNavigate 
     if (n.type !== 'gitref') {
       if (editTitle !== n.title) body.title = editTitle;
       if (editDescription !== (n.description ?? '')) body.description = editDescription;
+    }
+    if (n.type === 'goal' && editTargetDate !== (n.targetDate ?? '')) {
+      body.targetDate = editTargetDate || undefined;
     }
     if (n.type === 'feature' && editPriority !== (n.priority?.toString() ?? '')) {
       body.priority = editPriority ? Number(editPriority) : undefined;
@@ -249,6 +255,27 @@ export function DetailPanel({ nodeId, onClose, onDeleted, onUpdated, onNavigate 
                   value={editDescription}
                   onChange={(e) => setEditDescription(e.target.value)}
                 />
+              </div>
+            )}
+
+            {/* Goal-specific */}
+            {node.type === 'goal' && (
+              <div className={styles.fieldGroup}>
+                <span className={styles.fieldLabel}>Target Date</span>
+                {editing ? (
+                  <input
+                    className={styles.fieldInput}
+                    type="date"
+                    value={editTargetDate}
+                    onChange={(e) => setEditTargetDate(e.target.value)}
+                  />
+                ) : (
+                  <span className={styles.fieldValue}>
+                    {node.targetDate
+                      ? new Date(node.targetDate + 'T00:00:00').toLocaleDateString()
+                      : '—'}
+                  </span>
+                )}
               </div>
             )}
 
