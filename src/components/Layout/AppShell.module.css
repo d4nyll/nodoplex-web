@@ -1,0 +1,23 @@
+.shell {
+  display: flex;
+  min-height: 100vh;
+}
+
+.main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin-left: var(--sidebar-width);
+  transition: margin-left 0.2s ease;
+}
+
+.main.collapsed {
+  margin-left: 48px;
+}
+
+.content {
+  flex: 1;
+  padding: var(--space-6);
+  overflow: auto;
+}

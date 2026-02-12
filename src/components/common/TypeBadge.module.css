@@ -1,0 +1,48 @@
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-xs);
+  font-weight: 600;
+  white-space: nowrap;
+  line-height: 1.4;
+  border-left: 3px solid transparent;
+}
+
+.vision {
+  background: var(--color-vision-bg);
+  color: var(--color-vision);
+  border-left-color: var(--color-vision);
+}
+
+.goal {
+  background: var(--color-goal-bg);
+  color: var(--color-goal);
+  border-left-color: var(--color-goal);
+}
+
+.feature {
+  background: var(--color-feature-bg);
+  color: var(--color-feature);
+  border-left-color: var(--color-feature);
+}
+
+.requirement {
+  background: var(--color-requirement-bg);
+  color: var(--color-requirement);
+  border-left-color: var(--color-requirement);
+}
+
+.task {
+  background: var(--color-task-bg);
+  color: var(--color-task);
+  border-left-color: var(--color-task);
+}
+
+.gitref {
+  background: var(--color-gitref-bg);
+  color: var(--color-gitref);
+  border-left-color: var(--color-gitref);
+}

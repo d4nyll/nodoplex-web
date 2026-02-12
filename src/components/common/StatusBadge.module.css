@@ -1,0 +1,30 @@
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px var(--space-2);
+  border-radius: 10px;
+  font-size: var(--font-xs);
+  font-weight: 600;
+  white-space: nowrap;
+  line-height: 1.4;
+}
+
+.backlog {
+  background: var(--color-status-backlog-bg);
+  color: var(--color-status-backlog);
+}
+
+.in_progress {
+  background: var(--color-status-in_progress-bg);
+  color: var(--color-status-in_progress);
+}
+
+.done {
+  background: var(--color-status-done-bg);
+  color: var(--color-status-done);
+}
+
+.blocked {
+  background: var(--color-status-blocked-bg);
+  color: var(--color-status-blocked);
+}

@@ -1,0 +1,253 @@
+.wrapper {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  gap: var(--space-4);
+}
+
+/* ── SSE Section ──────────────────────────────────────────── */
+.section {
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.sectionHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-3) var(--space-4);
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border-default);
+}
+
+.sectionTitle {
+  font-size: var(--font-sm);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.statusDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.statusDot.connected {
+  background: var(--color-status-done);
+}
+
+.statusDot.connecting {
+  background: var(--color-status-in_progress);
+  animation: pulse 1s infinite;
+}
+
+.statusDot.error {
+  background: var(--color-status-blocked);
+}
+
+.statusDot.disconnected {
+  background: var(--text-muted);
+}
+
+.statusText {
+  font-size: var(--font-xs);
+  color: var(--text-muted);
+}
+
+.toggleBtn {
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  font-size: var(--font-xs);
+  color: var(--text-secondary);
+  background: var(--bg-primary);
+}
+
+.toggleBtn:hover {
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+}
+
+.clearBtn {
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-md);
+  font-size: var(--font-xs);
+  color: var(--text-muted);
+}
+
+.clearBtn:hover {
+  color: var(--text-secondary);
+}
+
+.typeFilters {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--border-subtle);
+  flex-wrap: wrap;
+}
+
+.typeChip {
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-sm);
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  opacity: 0.4;
+  border: 1px solid transparent;
+  transition: opacity 0.15s;
+}
+
+.typeChip.active {
+  opacity: 1;
+}
+
+.eventList {
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.eventItem {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: var(--font-xs);
+}
+
+.eventItem:last-child {
+  border-bottom: none;
+}
+
+.eventTime {
+  color: var(--text-muted);
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  min-width: 70px;
+}
+
+.eventAction {
+  font-weight: 600;
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-sm);
+  white-space: nowrap;
+}
+
+.eventAction.created {
+  color: var(--color-status-done);
+  background: var(--color-status-done-bg);
+}
+
+.eventAction.updated {
+  color: var(--color-status-in_progress);
+  background: var(--color-status-in_progress-bg);
+}
+
+.eventAction.deleted {
+  color: var(--color-status-blocked);
+  background: var(--color-status-blocked-bg);
+}
+
+.eventBody {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 1;
+  min-width: 0;
+}
+
+.eventNodeTitle {
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.eventChangeId {
+  font-family: var(--font-mono);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.emptyEvents {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-6);
+  color: var(--text-muted);
+  font-size: var(--font-xs);
+}
+
+/* ── Poll Section ─────────────────────────────────────────── */
+.pollForm {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.pollInput {
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font-size: var(--font-xs);
+  outline: none;
+  width: 80px;
+}
+
+.pollInput:focus {
+  border-color: var(--color-goal);
+}
+
+.pollSelect {
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font-size: var(--font-xs);
+  outline: none;
+}
+
+.pollBtn {
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--text-primary);
+  color: var(--bg-primary);
+  font-size: var(--font-xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.pollBtn:hover {
+  opacity: 0.9;
+}
+
+.pollBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.pollLabel {
+  font-size: var(--font-xs);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}

@@ -1,0 +1,180 @@
+import { useState, useEffect, useCallback } from 'react';
+import {
+  DndContext,
+  DragOverlay,
+  closestCorners,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+  type DragStartEvent,
+} from '@dnd-kit/core';
+import { Search } from 'lucide-react';
+import {
+  api,
+  TASK_STATUSES,
+  getNodeTitle,
+  type TaskStatus,
+  type Node,
+} from '../../api/client';
+import type { components } from '../../api/schema';
+import { KanbanColumn } from './KanbanColumn';
+import { KanbanCard } from './KanbanCard';
+import styles from './KanbanBoard.module.css';
+
+type Task = components['schemas']['Task'];
+
+interface KanbanBoardProps {
+  onSelectTask: (task: Task) => void;
+  refreshKey: number;
+}
+
+export function KanbanBoard({ onSelectTask, refreshKey }: KanbanBoardProps) {
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [parentTitles, setParentTitles] = useState<Record<string, string>>({});
+  const [loading, setLoading] = useState(false);
+  const [search, setSearch] = useState('');
+  const [searchDebounced, setSearchDebounced] = useState('');
+  const [activeTask, setActiveTask] = useState<Task | null>(null);
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(KeyboardSensor),
+  );
+
+  useEffect(() => {
+    const timer = setTimeout(() => setSearchDebounced(search), 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  const fetchTasks = useCallback(async () => {
+    setLoading(true);
+    try {
+      const { data } = await api.GET('/nodes', {
+        params: {
+          query: {
+            type: 'task',
+            search: searchDebounced || undefined,
+            limit: 200,
+          },
+        },
+      });
+      if (data) {
+        const taskNodes = data.nodes.filter((n): n is Task => n.type === 'task');
+        setTasks(taskNodes);
+
+        // Fetch parent titles for each task
+        const titles: Record<string, string> = {};
+        await Promise.all(
+          taskNodes.map(async (task) => {
+            const { data: parentData } = await api.GET('/nodes/{id}/parents', {
+              params: { path: { id: task.id } },
+            });
+            if (parentData && parentData.nodes.length > 0) {
+              titles[task.id] = getNodeTitle(parentData.nodes[0]);
+            }
+          }),
+        );
+        setParentTitles(titles);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [searchDebounced]);
+
+  useEffect(() => {
+    fetchTasks();
+  }, [fetchTasks, refreshKey]);
+
+  const groupedTasks: Record<TaskStatus, Task[]> = {
+    backlog: [],
+    in_progress: [],
+    done: [],
+    blocked: [],
+  };
+
+  for (const task of tasks) {
+    groupedTasks[task.status].push(task);
+  }
+
+  const handleDragStart = (event: DragStartEvent) => {
+    const task = tasks.find((t) => t.id === event.active.id);
+    if (task) setActiveTask(task);
+  };
+
+  const handleDragEnd = async (event: DragEndEvent) => {
+    setActiveTask(null);
+    const { active, over } = event;
+    if (!over) return;
+
+    // Determine the target status (the droppable is the column status)
+    const targetStatus = over.id as TaskStatus;
+    const task = tasks.find((t) => t.id === active.id);
+    if (!task || task.status === targetStatus) return;
+
+    // Optimistic update
+    setTasks((prev) =>
+      prev.map((t) => (t.id === task.id ? { ...t, status: targetStatus } : t)),
+    );
+
+    try {
+      await api.PATCH('/nodes/{id}', {
+        params: { path: { id: task.id } },
+        body: { status: targetStatus },
+      });
+    } catch {
+      // Revert on failure
+      fetchTasks();
+    }
+  };
+
+  return (
+    <div className={styles.wrapper}>
+      <div className={styles.toolbar}>
+        <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+          <Search size={14} style={{ position: 'absolute', left: 10, color: 'var(--text-muted)' }} />
+          <input
+            className={styles.searchInput}
+            style={{ paddingLeft: 30 }}
+            placeholder="Search tasks..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
+      </div>
+
+      {loading && tasks.length === 0 ? (
+        <div className={styles.loading}>Loading tasks...</div>
+      ) : (
+        <DndContext
+          sensors={sensors}
+          collisionDetection={closestCorners}
+          onDragStart={handleDragStart}
+          onDragEnd={handleDragEnd}
+        >
+          <div className={styles.board}>
+            {TASK_STATUSES.map((status) => (
+              <KanbanColumn
+                key={status}
+                status={status}
+                tasks={groupedTasks[status]}
+                parentTitles={parentTitles}
+                onTaskClick={onSelectTask}
+              />
+            ))}
+          </div>
+          <DragOverlay>
+            {activeTask && (
+              <KanbanCard
+                task={activeTask}
+                parentTitle={parentTitles[activeTask.id]}
+                onClick={() => {}}
+              />
+            )}
+          </DragOverlay>
+        </DndContext>
+      )}
+    </div>
+  );
+}

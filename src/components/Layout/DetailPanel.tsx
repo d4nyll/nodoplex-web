@@ -1,0 +1,492 @@
+import { useState, useEffect, useCallback } from 'react';
+import { X, Pencil, Trash2, Link, Unlink, ChevronRight } from 'lucide-react';
+import {
+  api,
+  getNodeTitle,
+  TASK_STATUSES,
+  TASK_STATUS_LABELS,
+  EDGE_TYPE_FOR_CHILD,
+  type Node,
+  type NodeWithRelationships,
+  type UpdateNodeRequest,
+} from '../../api/client';
+import { TypeBadge } from '../common/TypeBadge';
+import { StatusBadge } from '../common/StatusBadge';
+import { LinkNodeDialog } from '../NodeForm/LinkNodeDialog';
+import styles from './DetailPanel.module.css';
+
+interface DetailPanelProps {
+  nodeId: string;
+  onClose: () => void;
+  onDeleted: () => void;
+  onUpdated: () => void;
+  onNavigate: (node: Node) => void;
+}
+
+export function DetailPanel({ nodeId, onClose, onDeleted, onUpdated, onNavigate }: DetailPanelProps) {
+  const [data, setData] = useState<NodeWithRelationships | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  const [lineage, setLineage] = useState<Node[]>([]);
+  const [linkDialogOpen, setLinkDialogOpen] = useState(false);
+
+  // Edit state
+  const [editTitle, setEditTitle] = useState('');
+  const [editDescription, setEditDescription] = useState('');
+  const [editPriority, setEditPriority] = useState('');
+  const [editAcceptanceCriteria, setEditAcceptanceCriteria] = useState('');
+  const [editStatus, setEditStatus] = useState('');
+  // GitRef fields
+  const [editRepo, setEditRepo] = useState('');
+  const [editRef, setEditRef] = useState('');
+  const [editUrl, setEditUrl] = useState('');
+  const [editMessage, setEditMessage] = useState('');
+
+  const fetchNode = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const [nodeRes, lineageRes] = await Promise.all([
+        api.GET('/nodes/{id}', { params: { path: { id: nodeId } } }),
+        api.GET('/nodes/{id}/lineage', { params: { path: { id: nodeId } } }),
+      ]);
+      if (lineageRes.data) setLineage(lineageRes.data.nodes);
+      const result = nodeRes.data;
+      if (result) {
+        setData(result);
+        // Initialize edit state
+        const n = result.node;
+        if (n.type !== 'gitref') {
+          setEditTitle(n.title);
+          setEditDescription(n.description ?? '');
+        }
+        if (n.type === 'feature') setEditPriority(n.priority?.toString() ?? '');
+        if (n.type === 'requirement') setEditAcceptanceCriteria(n.acceptanceCriteria ?? '');
+        if (n.type === 'task') setEditStatus(n.status);
+        if (n.type === 'gitref') {
+          setEditRepo(n.repo);
+          setEditRef(n.ref);
+          setEditUrl(n.url ?? '');
+          setEditMessage(n.message ?? '');
+        }
+      }
+    } catch {
+      setError('Failed to load node');
+    } finally {
+      setLoading(false);
+    }
+  }, [nodeId]);
+
+  useEffect(() => {
+    fetchNode();
+    setEditing(false);
+    setConfirmDelete(false);
+  }, [fetchNode]);
+
+  const handleSave = async () => {
+    if (!data) return;
+    setSaving(true);
+    setError('');
+
+    const body: UpdateNodeRequest = {};
+    const n = data.node;
+
+    if (n.type !== 'gitref') {
+      if (editTitle !== n.title) body.title = editTitle;
+      if (editDescription !== (n.description ?? '')) body.description = editDescription;
+    }
+    if (n.type === 'feature' && editPriority !== (n.priority?.toString() ?? '')) {
+      body.priority = editPriority ? Number(editPriority) : undefined;
+    }
+    if (n.type === 'requirement' && editAcceptanceCriteria !== (n.acceptanceCriteria ?? '')) {
+      body.acceptanceCriteria = editAcceptanceCriteria;
+    }
+    if (n.type === 'task' && editStatus !== n.status) {
+      body.status = editStatus as UpdateNodeRequest['status'];
+    }
+    if (n.type === 'gitref') {
+      if (editRepo !== n.repo) body.repo = editRepo;
+      if (editRef !== n.ref) body.ref = editRef;
+      if (editUrl !== (n.url ?? '')) body.url = editUrl;
+      if (editMessage !== (n.message ?? '')) body.message = editMessage;
+    }
+
+    try {
+      const { error: apiError } = await api.PATCH('/nodes/{id}', {
+        params: { path: { id: nodeId } },
+        body,
+      });
+      if (apiError) throw new Error(apiError.message);
+      setEditing(false);
+      await fetchNode();
+      onUpdated();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to save');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    try {
+      const { error: apiError } = await api.DELETE('/nodes/{id}', {
+        params: { path: { id: nodeId } },
+      });
+      if (apiError) throw new Error(apiError.message);
+      onClose();
+      onDeleted();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to delete');
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className={styles.panel}>
+        <div className={styles.header}>
+          <span style={{ color: 'var(--text-muted)' }}>Loading...</span>
+          <button className={styles.iconBtn} onClick={onClose}><X size={16} /></button>
+        </div>
+      </div>
+    );
+  }
+
+  if (!data) {
+    return (
+      <div className={styles.panel}>
+        <div className={styles.header}>
+          <span style={{ color: 'var(--text-muted)' }}>Node not found</span>
+          <button className={styles.iconBtn} onClick={onClose}><X size={16} /></button>
+        </div>
+      </div>
+    );
+  }
+
+  const node = data.node;
+
+  return (
+    <>
+      <div className={styles.overlay} onClick={onClose} />
+      <div className={styles.panel}>
+        <div className={styles.header}>
+          <div className={styles.headerLeft}>
+            <TypeBadge type={node.type} />
+            {!editing ? (
+              <span style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {getNodeTitle(node)}
+              </span>
+            ) : (
+              node.type !== 'gitref' && (
+                <input
+                  className={styles.fieldInput}
+                  value={editTitle}
+                  onChange={(e) => setEditTitle(e.target.value)}
+                  style={{ flex: 1 }}
+                />
+              )
+            )}
+          </div>
+          <div className={styles.headerActions}>
+            {!editing && (
+              <button className={styles.iconBtn} onClick={() => setEditing(true)} title="Edit">
+                <Pencil size={14} />
+              </button>
+            )}
+            <button
+              className={`${styles.iconBtn} ${styles.danger}`}
+              onClick={() => setConfirmDelete(true)}
+              title="Delete"
+            >
+              <Trash2 size={14} />
+            </button>
+            <button className={styles.iconBtn} onClick={onClose} title="Close">
+              <X size={16} />
+            </button>
+          </div>
+        </div>
+
+        <div className={styles.body}>
+          {error && <div className={styles.error}>{error}</div>}
+
+          {confirmDelete && (
+            <div className={styles.deleteConfirm}>
+              <span className={styles.deleteConfirmText}>
+                Delete this node and all its edges?
+              </span>
+              <button className={styles.deleteCancelBtn} onClick={() => setConfirmDelete(false)}>
+                Cancel
+              </button>
+              <button className={styles.deleteConfirmBtn} onClick={handleDelete}>
+                Delete
+              </button>
+            </div>
+          )}
+
+          <div className={styles.section}>
+            <div className={styles.sectionTitle}>Details</div>
+
+            <div className={styles.fieldGroup}>
+              <span className={styles.fieldLabel}>ID</span>
+              <span className={styles.idText}>{node.id}</span>
+            </div>
+
+            {/* Common fields */}
+            {node.type !== 'gitref' && !editing && (
+              <div className={styles.fieldGroup}>
+                <span className={styles.fieldLabel}>Description</span>
+                <span className={styles.fieldValue}>{node.description || '—'}</span>
+              </div>
+            )}
+            {node.type !== 'gitref' && editing && (
+              <div className={styles.fieldGroup}>
+                <span className={styles.fieldLabel}>Description</span>
+                <textarea
+                  className={styles.fieldTextarea}
+                  value={editDescription}
+                  onChange={(e) => setEditDescription(e.target.value)}
+                />
+              </div>
+            )}
+
+            {/* Feature-specific */}
+            {node.type === 'feature' && (
+              <div className={styles.fieldGroup}>
+                <span className={styles.fieldLabel}>Priority</span>
+                {editing ? (
+                  <input
+                    className={styles.fieldInput}
+                    type="number"
+                    value={editPriority}
+                    onChange={(e) => setEditPriority(e.target.value)}
+                  />
+                ) : (
+                  <span className={styles.fieldValue}>{node.priority ?? '—'}</span>
+                )}
+              </div>
+            )}
+
+            {/* Requirement-specific */}
+            {node.type === 'requirement' && (
+              <div className={styles.fieldGroup}>
+                <span className={styles.fieldLabel}>Acceptance Criteria</span>
+                {editing ? (
+                  <textarea
+                    className={styles.fieldTextarea}
+                    value={editAcceptanceCriteria}
+                    onChange={(e) => setEditAcceptanceCriteria(e.target.value)}
+                  />
+                ) : (
+                  <span className={styles.fieldValue}>{node.acceptanceCriteria || '—'}</span>
+                )}
+              </div>
+            )}
+
+            {/* Task-specific */}
+            {node.type === 'task' && (
+              <div className={styles.fieldGroup}>
+                <span className={styles.fieldLabel}>Status</span>
+                {editing ? (
+                  <select
+                    className={styles.fieldSelect}
+                    value={editStatus}
+                    onChange={(e) => setEditStatus(e.target.value)}
+                  >
+                    {TASK_STATUSES.map((s) => (
+                      <option key={s} value={s}>{TASK_STATUS_LABELS[s]}</option>
+                    ))}
+                  </select>
+                ) : (
+                  <StatusBadge status={node.status} />
+                )}
+              </div>
+            )}
+
+            {/* GitRef-specific */}
+            {node.type === 'gitref' && (
+              <>
+                <div className={styles.fieldGroup}>
+                  <span className={styles.fieldLabel}>Repository</span>
+                  {editing ? (
+                    <input className={styles.fieldInput} value={editRepo} onChange={(e) => setEditRepo(e.target.value)} />
+                  ) : (
+                    <span className={styles.fieldValue}>{node.repo}</span>
+                  )}
+                </div>
+                <div className={styles.fieldGroup}>
+                  <span className={styles.fieldLabel}>Ref Type</span>
+                  <span className={styles.fieldValue}>{node.refType}</span>
+                </div>
+                <div className={styles.fieldGroup}>
+                  <span className={styles.fieldLabel}>Ref</span>
+                  {editing ? (
+                    <input className={styles.fieldInput} value={editRef} onChange={(e) => setEditRef(e.target.value)} />
+                  ) : (
+                    <span className={`${styles.fieldValue} mono`}>{node.ref}</span>
+                  )}
+                </div>
+                <div className={styles.fieldGroup}>
+                  <span className={styles.fieldLabel}>URL</span>
+                  {editing ? (
+                    <input className={styles.fieldInput} value={editUrl} onChange={(e) => setEditUrl(e.target.value)} />
+                  ) : (
+                    <span className={styles.fieldValue}>{node.url || '—'}</span>
+                  )}
+                </div>
+                <div className={styles.fieldGroup}>
+                  <span className={styles.fieldLabel}>Message</span>
+                  {editing ? (
+                    <textarea className={styles.fieldTextarea} value={editMessage} onChange={(e) => setEditMessage(e.target.value)} />
+                  ) : (
+                    <span className={styles.fieldValue}>{node.message || '—'}</span>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+
+          {/* Lineage Breadcrumb */}
+          {lineage.length > 1 && (
+            <div className={styles.section}>
+              <div className={styles.sectionTitle}>Lineage</div>
+              <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 'var(--space-1)' }}>
+                {lineage.map((ancestor, i) => (
+                  <span key={ancestor.id} style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-1)' }}>
+                    {i > 0 && <ChevronRight size={12} style={{ color: 'var(--text-muted)' }} />}
+                    <span
+                      onClick={() => ancestor.id !== nodeId && onNavigate(ancestor)}
+                      style={{
+                        fontSize: 'var(--font-xs)',
+                        color: ancestor.id === nodeId ? 'var(--text-primary)' : `var(--color-${ancestor.type})`,
+                        fontWeight: ancestor.id === nodeId ? 600 : 400,
+                        cursor: ancestor.id === nodeId ? 'default' : 'pointer',
+                      }}
+                    >
+                      {getNodeTitle(ancestor)}
+                    </span>
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Relationships */}
+          <div className={styles.section}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 'var(--space-3)' }}>
+              <div className={styles.sectionTitle} style={{ marginBottom: 0 }}>Relationships</div>
+              <button
+                onClick={() => setLinkDialogOpen(true)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 'var(--space-1)',
+                  padding: 'var(--space-1) var(--space-2)',
+                  borderRadius: 'var(--radius-md)',
+                  border: '1px solid var(--border-default)',
+                  fontSize: 'var(--font-xs)',
+                  color: 'var(--text-secondary)',
+                }}
+              >
+                <Link size={12} /> Link Node
+              </button>
+            </div>
+
+            <div style={{ marginBottom: 'var(--space-3)' }}>
+              <div style={{ fontSize: 'var(--font-xs)', fontWeight: 600, color: 'var(--text-muted)', marginBottom: 'var(--space-1)', textTransform: 'uppercase' }}>
+                Parents
+              </div>
+              <div className={styles.relList}>
+                {data.parents.length === 0 ? (
+                  <span className={styles.emptyRel}>No parents</span>
+                ) : (
+                  data.parents.map((p) => (
+                    <div key={p.id} className={styles.relItem}>
+                      <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }} onClick={() => onNavigate(p)}>
+                        <TypeBadge type={p.type} />
+                        <span>{getNodeTitle(p)}</span>
+                      </div>
+                      <button
+                        className={`${styles.iconBtn} ${styles.danger}`}
+                        title="Unlink"
+                        onClick={async (e) => {
+                          e.stopPropagation();
+                          // Determine edge type: parent->this
+                          const edgeType = EDGE_TYPE_FOR_CHILD[p.type];
+                          await api.DELETE('/edges', {
+                            body: { sourceId: p.id, targetId: nodeId, type: edgeType },
+                          });
+                          fetchNode();
+                          onUpdated();
+                        }}
+                      >
+                        <Unlink size={12} />
+                      </button>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+
+            <div>
+              <div style={{ fontSize: 'var(--font-xs)', fontWeight: 600, color: 'var(--text-muted)', marginBottom: 'var(--space-1)', textTransform: 'uppercase' }}>
+                Children
+              </div>
+              <div className={styles.relList}>
+                {data.children.length === 0 ? (
+                  <span className={styles.emptyRel}>No children</span>
+                ) : (
+                  data.children.map((c) => (
+                    <div key={c.id} className={styles.relItem}>
+                      <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }} onClick={() => onNavigate(c)}>
+                        <TypeBadge type={c.type} />
+                        <span>{getNodeTitle(c)}</span>
+                      </div>
+                      <button
+                        className={`${styles.iconBtn} ${styles.danger}`}
+                        title="Unlink"
+                        onClick={async (e) => {
+                          e.stopPropagation();
+                          const edgeType = EDGE_TYPE_FOR_CHILD[node.type];
+                          await api.DELETE('/edges', {
+                            body: { sourceId: nodeId, targetId: c.id, type: edgeType },
+                          });
+                          fetchNode();
+                          onUpdated();
+                        }}
+                      >
+                        <Unlink size={12} />
+                      </button>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {editing && (
+          <div className={styles.footer}>
+            <button className={styles.cancelBtn} onClick={() => { setEditing(false); fetchNode(); }}>
+              Cancel
+            </button>
+            <button className={styles.saveBtn} onClick={handleSave} disabled={saving}>
+              {saving ? 'Saving...' : 'Save'}
+            </button>
+          </div>
+        )}
+      </div>
+
+      {linkDialogOpen && (
+        <LinkNodeDialog
+          open={linkDialogOpen}
+          onOpenChange={setLinkDialogOpen}
+          sourceNode={node}
+          onLinked={() => { fetchNode(); onUpdated(); }}
+        />
+      )}
+    </>
+  );
+}

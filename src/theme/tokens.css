@@ -1,0 +1,115 @@
+/* ═══ Design Tokens ═══════════════════════════════════════════ */
+
+:root {
+  /* ── Node Type Colors (base) ─────────────────────────────── */
+  --color-vision: #7C3AED;
+  --color-goal: #2563EB;
+  --color-feature: #0D9488;
+  --color-requirement: #D97706;
+  --color-task: #16A34A;
+  --color-gitref: #6B7280;
+
+  /* ── Task Status Colors ──────────────────────────────────── */
+  --color-status-backlog: #6B7280;
+  --color-status-in_progress: #2563EB;
+  --color-status-done: #16A34A;
+  --color-status-blocked: #DC2626;
+
+  /* ── Typography ──────────────────────────────────────────── */
+  --font-sans: 'Noto Sans', 'Noto Sans JP', 'Noto Sans SC', 'Noto Sans KR', 'Noto Sans Arabic', sans-serif;
+  --font-mono: 'Noto Sans Mono', monospace;
+
+  --font-xs: 0.75rem;
+  --font-sm: 0.875rem;
+  --font-base: 1rem;
+  --font-lg: 1.125rem;
+  --font-xl: 1.25rem;
+  --font-2xl: 1.5rem;
+
+  /* ── Spacing (4px base) ──────────────────────────────────── */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 28px;
+  --space-8: 32px;
+  --space-9: 36px;
+  --space-10: 40px;
+
+  /* ── Radius ──────────────────────────────────────────────── */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+
+  /* ── Shadows ─────────────────────────────────────────────── */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1);
+  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.1);
+
+  /* ── Layout ──────────────────────────────────────────────── */
+  --sidebar-width: 240px;
+  --detail-panel-width: 400px;
+}
+
+/* ═══ Light Theme ═════════════════════════════════════════════ */
+[data-theme="light"] {
+  --bg-primary: #FFFFFF;
+  --bg-secondary: #F9FAFB;
+  --bg-elevated: #FFFFFF;
+  --text-primary: #111827;
+  --text-secondary: #4B5563;
+  --text-muted: #9CA3AF;
+  --border-default: #E5E7EB;
+  --border-subtle: #F3F4F6;
+
+  /* Node type backgrounds (10% tint on white) */
+  --color-vision-bg: color-mix(in srgb, var(--color-vision) 10%, white);
+  --color-goal-bg: color-mix(in srgb, var(--color-goal) 10%, white);
+  --color-feature-bg: color-mix(in srgb, var(--color-feature) 10%, white);
+  --color-requirement-bg: color-mix(in srgb, var(--color-requirement) 10%, white);
+  --color-task-bg: color-mix(in srgb, var(--color-task) 10%, white);
+  --color-gitref-bg: color-mix(in srgb, var(--color-gitref) 10%, white);
+
+  /* Status backgrounds */
+  --color-status-backlog-bg: color-mix(in srgb, var(--color-status-backlog) 10%, white);
+  --color-status-in_progress-bg: color-mix(in srgb, var(--color-status-in_progress) 10%, white);
+  --color-status-done-bg: color-mix(in srgb, var(--color-status-done) 10%, white);
+  --color-status-blocked-bg: color-mix(in srgb, var(--color-status-blocked) 10%, white);
+
+  color-scheme: light;
+}
+
+/* ═══ Dark Theme ══════════════════════════════════════════════ */
+[data-theme="dark"] {
+  --bg-primary: #0F172A;
+  --bg-secondary: #1E293B;
+  --bg-elevated: #1E293B;
+  --text-primary: #F1F5F9;
+  --text-secondary: #94A3B8;
+  --text-muted: #475569;
+  --border-default: #334155;
+  --border-subtle: #1E293B;
+
+  /* Node type backgrounds (12% tint on black) */
+  --color-vision-bg: color-mix(in srgb, var(--color-vision) 12%, black);
+  --color-goal-bg: color-mix(in srgb, var(--color-goal) 12%, black);
+  --color-feature-bg: color-mix(in srgb, var(--color-feature) 12%, black);
+  --color-requirement-bg: color-mix(in srgb, var(--color-requirement) 12%, black);
+  --color-task-bg: color-mix(in srgb, var(--color-task) 12%, black);
+  --color-gitref-bg: color-mix(in srgb, var(--color-gitref) 12%, black);
+
+  /* Status backgrounds */
+  --color-status-backlog-bg: color-mix(in srgb, var(--color-status-backlog) 12%, black);
+  --color-status-in_progress-bg: color-mix(in srgb, var(--color-status-in_progress) 12%, black);
+  --color-status-done-bg: color-mix(in srgb, var(--color-status-done) 12%, black);
+  --color-status-blocked-bg: color-mix(in srgb, var(--color-status-blocked) 12%, black);
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.4), 0 2px 4px -2px rgba(0, 0, 0, 0.3);
+  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.4), 0 4px 6px -4px rgba(0, 0, 0, 0.3);
+
+  color-scheme: dark;
+}
