@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useEffectEvent } from 'react';
 import {
   ReactFlow,
   MiniMap,
@@ -52,10 +52,113 @@ function flattenTree(
   }
 }
 
+interface GraphData {
+  nodes: Node[];
+  edges: { source: string; target: string }[];
+  truncated: boolean;
+}
+
+// Trim a graph to NODE_LIMIT nodes, dropping edges to removed nodes
+function limitGraph(nodes: Node[], edges: { source: string; target: string }[]): GraphData {
+  if (nodes.length <= NODE_LIMIT) return { nodes, edges, truncated: false };
+  const nodeIds = new Set(nodes.slice(0, NODE_LIMIT).map((n) => n.id));
+  return {
+    nodes: nodes.slice(0, NODE_LIMIT),
+    edges: edges.filter((e) => nodeIds.has(e.source) && nodeIds.has(e.target)),
+    truncated: true,
+  };
+}
+
+async function loadAllNodes(): Promise<GraphData | null> {
+  const { data } = await api.GET('/nodes', {
+    params: { query: { limit: NODE_LIMIT } },
+  });
+  if (!data) return null;
+
+  const allNodes = data.nodes;
+
+  // We need edges. Fetch children for each node to build edge list.
+  const edgeList: { source: string; target: string }[] = [];
+  // Batch: fetch children for each node
+  await Promise.all(
+    allNodes.map(async (node) => {
+      const { data: childData } = await api.GET('/nodes/{id}/children', {
+        params: { path: { id: node.id } },
+      });
+      if (childData) {
+        for (const child of childData.nodes) {
+          edgeList.push({ source: node.id, target: child.id });
+        }
+      }
+    }),
+  );
+
+  return { nodes: allNodes, edges: edgeList, truncated: data.total > NODE_LIMIT };
+}
+
+async function loadSubtree(nodeId: string): Promise<GraphData | null> {
+  const { data } = await api.GET('/nodes/{id}/subtree', {
+    params: { path: { id: nodeId } },
+  });
+  if (!data) return null;
+
+  const nodes: Node[] = [];
+  const edges: { source: string; target: string }[] = [];
+  flattenTree(data, nodes, edges);
+  return limitGraph(nodes, edges);
+}
+
+async function loadNeighborhood(nodeId: string): Promise<GraphData> {
+  // Fetch lineage (ancestors) and subtree (descendants)
+  const [lineageRes, subtreeRes] = await Promise.all([
+    api.GET('/nodes/{id}/lineage', { params: { path: { id: nodeId } } }),
+    api.GET('/nodes/{id}/subtree', { params: { path: { id: nodeId } } }),
+  ]);
+
+  const nodes: Node[] = [];
+  const edges: { source: string; target: string }[] = [];
+  const seen = new Set<string>();
+
+  // Add lineage nodes
+  if (lineageRes.data) {
+    const lineageNodes = lineageRes.data.nodes;
+    for (const n of lineageNodes) {
+      if (!seen.has(n.id)) {
+        nodes.push(n);
+        seen.add(n.id);
+      }
+    }
+    // Edges between consecutive lineage nodes
+    for (let i = 0; i < lineageNodes.length - 1; i++) {
+      edges.push({ source: lineageNodes[i].id, target: lineageNodes[i + 1].id });
+    }
+  }
+
+  // Add subtree nodes
+  if (subtreeRes.data) {
+    const subtreeNodes: Node[] = [];
+    const subtreeEdges: { source: string; target: string }[] = [];
+    flattenTree(subtreeRes.data, subtreeNodes, subtreeEdges);
+    for (const n of subtreeNodes) {
+      if (!seen.has(n.id)) {
+        nodes.push(n);
+        seen.add(n.id);
+      }
+    }
+    for (const e of subtreeEdges) {
+      if (seen.has(e.source) && seen.has(e.target)) {
+        edges.push(e);
+      }
+    }
+  }
+
+  return limitGraph(nodes, edges);
+}
+
 export function GraphView({ onSelectNode, selectedNodeId, refreshKey }: GraphViewProps) {
   const [rfNodes, setRfNodes, onNodesChange] = useNodesState<RFNode>([]);
   const [rfEdges, setRfEdges, onEdgesChange] = useEdgesState<RFEdge>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   // Scoping
   const [scopeMode, setScopeMode] = useState<ScopeMode>('all');
@@ -66,13 +169,11 @@ export function GraphView({ onSelectNode, selectedNodeId, refreshKey }: GraphVie
     Object.fromEntries(NODE_TYPES.map((t) => [t, true])) as Record<NodeType, boolean>,
   );
   const [truncated, setTruncated] = useState(false);
+  const [reloadCount, setReloadCount] = useState(0);
 
   // Search for focal node
   useEffect(() => {
-    if (!focalSearch) {
-      setSearchResults([]);
-      return;
-    }
+    if (!focalSearch) return;
     const timer = setTimeout(async () => {
       const { data } = await api.GET('/nodes', {
         params: { query: { search: focalSearch, limit: 10 } },
@@ -81,130 +182,6 @@ export function GraphView({ onSelectNode, selectedNodeId, refreshKey }: GraphVie
     }, 300);
     return () => clearTimeout(timer);
   }, [focalSearch]);
-
-  const fetchAllNodes = useCallback(async () => {
-    setLoading(true);
-    setTruncated(false);
-    try {
-      const { data } = await api.GET('/nodes', {
-        params: { query: { limit: NODE_LIMIT } },
-      });
-      if (!data) return;
-
-      const allNodes = data.nodes;
-      if (data.total > NODE_LIMIT) setTruncated(true);
-
-      // We need edges. Fetch children for each node to build edge list.
-      const edgeList: { source: string; target: string }[] = [];
-      // Batch: fetch children for each node
-      await Promise.all(
-        allNodes.map(async (node) => {
-          const { data: childData } = await api.GET('/nodes/{id}/children', {
-            params: { path: { id: node.id } },
-          });
-          if (childData) {
-            for (const child of childData.nodes) {
-              edgeList.push({ source: node.id, target: child.id });
-            }
-          }
-        }),
-      );
-
-      buildGraph(allNodes, edgeList);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  const fetchSubtree = useCallback(async (nodeId: string) => {
-    setLoading(true);
-    setTruncated(false);
-    try {
-      const { data } = await api.GET('/nodes/{id}/subtree', {
-        params: { path: { id: nodeId } },
-      });
-      if (!data) return;
-
-      const nodes: Node[] = [];
-      const edges: { source: string; target: string }[] = [];
-      flattenTree(data, nodes, edges);
-      if (nodes.length > NODE_LIMIT) {
-        setTruncated(true);
-        // trim to limit
-        const nodeIds = new Set(nodes.slice(0, NODE_LIMIT).map((n) => n.id));
-        buildGraph(
-          nodes.slice(0, NODE_LIMIT),
-          edges.filter((e) => nodeIds.has(e.source) && nodeIds.has(e.target)),
-        );
-      } else {
-        buildGraph(nodes, edges);
-      }
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  const fetchNeighborhood = useCallback(async (nodeId: string) => {
-    setLoading(true);
-    setTruncated(false);
-    try {
-      // Fetch lineage (ancestors) and subtree (descendants)
-      const [lineageRes, subtreeRes] = await Promise.all([
-        api.GET('/nodes/{id}/lineage', { params: { path: { id: nodeId } } }),
-        api.GET('/nodes/{id}/subtree', { params: { path: { id: nodeId } } }),
-      ]);
-
-      const nodes: Node[] = [];
-      const edges: { source: string; target: string }[] = [];
-      const seen = new Set<string>();
-
-      // Add lineage nodes
-      if (lineageRes.data) {
-        const lineageNodes = lineageRes.data.nodes;
-        for (const n of lineageNodes) {
-          if (!seen.has(n.id)) {
-            nodes.push(n);
-            seen.add(n.id);
-          }
-        }
-        // Edges between consecutive lineage nodes
-        for (let i = 0; i < lineageNodes.length - 1; i++) {
-          edges.push({ source: lineageNodes[i].id, target: lineageNodes[i + 1].id });
-        }
-      }
-
-      // Add subtree nodes
-      if (subtreeRes.data) {
-        const subtreeNodes: Node[] = [];
-        const subtreeEdges: { source: string; target: string }[] = [];
-        flattenTree(subtreeRes.data, subtreeNodes, subtreeEdges);
-        for (const n of subtreeNodes) {
-          if (!seen.has(n.id)) {
-            nodes.push(n);
-            seen.add(n.id);
-          }
-        }
-        for (const e of subtreeEdges) {
-          if (seen.has(e.source) && seen.has(e.target)) {
-            edges.push(e);
-          }
-        }
-      }
-
-      if (nodes.length > NODE_LIMIT) {
-        setTruncated(true);
-        const nodeIds = new Set(nodes.slice(0, NODE_LIMIT).map((n) => n.id));
-        buildGraph(
-          nodes.slice(0, NODE_LIMIT),
-          edges.filter((e) => nodeIds.has(e.source) && nodeIds.has(e.target)),
-        );
-      } else {
-        buildGraph(nodes, edges);
-      }
-    } finally {
-      setLoading(false);
-    }
-  }, []);
 
   const buildGraph = useCallback(
     (nodes: Node[], edges: { source: string; target: string }[]) => {
@@ -237,16 +214,38 @@ export function GraphView({ onSelectNode, selectedNodeId, refreshKey }: GraphVie
     [typeFilter, selectedNodeId, setRfNodes, setRfEdges],
   );
 
+  const showGraph = useEffectEvent((graph: GraphData) => {
+    if (graph.truncated) setTruncated(true);
+    buildGraph(graph.nodes, graph.edges);
+  });
+
+  // Show loading whenever a fetch starts; the fetch effect clears it
+  const fetchKey = JSON.stringify([scopeMode, focalNodeId, refreshKey, reloadCount]);
+  const [prevFetchKey, setPrevFetchKey] = useState(fetchKey);
+  if (fetchKey !== prevFetchKey) {
+    setPrevFetchKey(fetchKey);
+    if (scopeMode === 'all' || focalNodeId) {
+      setLoading(true);
+      setTruncated(false);
+    }
+  }
+
   // Fetch data on scope/focal change
   useEffect(() => {
+    let load: Promise<GraphData | null> | undefined;
     if (scopeMode === 'all') {
-      fetchAllNodes();
+      load = loadAllNodes();
     } else if (scopeMode === 'subtree' && focalNodeId) {
-      fetchSubtree(focalNodeId);
+      load = loadSubtree(focalNodeId);
     } else if (scopeMode === 'neighborhood' && focalNodeId) {
-      fetchNeighborhood(focalNodeId);
+      load = loadNeighborhood(focalNodeId);
     }
-  }, [scopeMode, focalNodeId, refreshKey, fetchAllNodes, fetchSubtree, fetchNeighborhood]);
+    load
+      ?.then((graph) => {
+        if (graph) showGraph(graph);
+      })
+      .finally(() => setLoading(false));
+  }, [scopeMode, focalNodeId, refreshKey, reloadCount]);
 
   // Rebuild graph when type filter changes (re-layout from current data)
   // This is handled by buildGraph being in the dependency chain
@@ -277,14 +276,12 @@ export function GraphView({ onSelectNode, selectedNodeId, refreshKey }: GraphVie
           },
         });
         // Refresh the graph
-        if (scopeMode === 'all') fetchAllNodes();
-        else if (scopeMode === 'subtree' && focalNodeId) fetchSubtree(focalNodeId);
-        else if (scopeMode === 'neighborhood' && focalNodeId) fetchNeighborhood(focalNodeId);
+        setReloadCount((c) => c + 1);
       } catch {
         // Edge creation failed - type constraint violation, etc.
       }
     },
-    [rfNodes, scopeMode, focalNodeId, fetchAllNodes, fetchSubtree, fetchNeighborhood],
+    [rfNodes],
   );
 
   const toggleTypeFilter = (type: NodeType) => {
@@ -324,6 +321,7 @@ export function GraphView({ onSelectNode, selectedNodeId, refreshKey }: GraphVie
               if (e.target.value === 'all') {
                 setFocalNodeId('');
                 setFocalSearch('');
+                setSearchResults([]);
               }
             }}
           >
@@ -342,7 +340,10 @@ export function GraphView({ onSelectNode, selectedNodeId, refreshKey }: GraphVie
               value={focalSearch}
               onChange={(e) => {
                 setFocalSearch(e.target.value);
-                if (!e.target.value) setFocalNodeId('');
+                if (!e.target.value) {
+                  setFocalNodeId('');
+                  setSearchResults([]);
+                }
               }}
             />
             {searchResults.length > 0 && (

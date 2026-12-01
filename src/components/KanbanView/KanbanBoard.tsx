@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import {
   DndContext,
   DragOverlay,
@@ -32,10 +32,11 @@ interface KanbanBoardProps {
 export function KanbanBoard({ onSelectTask, refreshKey }: KanbanBoardProps) {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [parentTitles, setParentTitles] = useState<Record<string, string>>({});
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [searchDebounced, setSearchDebounced] = useState('');
   const [activeTask, setActiveTask] = useState<Task | null>(null);
+  const [reloadCount, setReloadCount] = useState(0);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -47,44 +48,50 @@ export function KanbanBoard({ onSelectTask, refreshKey }: KanbanBoardProps) {
     return () => clearTimeout(timer);
   }, [search]);
 
-  const fetchTasks = useCallback(async () => {
+  // Show loading whenever a fetch starts; the fetch effect clears it
+  const fetchKey = JSON.stringify([searchDebounced, refreshKey, reloadCount]);
+  const [prevFetchKey, setPrevFetchKey] = useState(fetchKey);
+  if (fetchKey !== prevFetchKey) {
+    setPrevFetchKey(fetchKey);
     setLoading(true);
-    try {
-      const { data } = await api.GET('/nodes', {
-        params: {
-          query: {
-            type: 'task',
-            search: searchDebounced || undefined,
-            limit: 200,
-          },
-        },
-      });
-      if (data) {
-        const taskNodes = data.nodes.filter((n): n is Task => n.type === 'task');
-        setTasks(taskNodes);
-
-        // Fetch parent titles for each task
-        const titles: Record<string, string> = {};
-        await Promise.all(
-          taskNodes.map(async (task) => {
-            const { data: parentData } = await api.GET('/nodes/{id}/parents', {
-              params: { path: { id: task.id } },
-            });
-            if (parentData && parentData.nodes.length > 0) {
-              titles[task.id] = getNodeTitle(parentData.nodes[0]);
-            }
-          }),
-        );
-        setParentTitles(titles);
-      }
-    } finally {
-      setLoading(false);
-    }
-  }, [searchDebounced]);
+  }
 
   useEffect(() => {
+    const fetchTasks = async () => {
+      try {
+        const { data } = await api.GET('/nodes', {
+          params: {
+            query: {
+              type: 'task',
+              search: searchDebounced || undefined,
+              limit: 200,
+            },
+          },
+        });
+        if (data) {
+          const taskNodes = data.nodes.filter((n): n is Task => n.type === 'task');
+          setTasks(taskNodes);
+
+          // Fetch parent titles for each task
+          const titles: Record<string, string> = {};
+          await Promise.all(
+            taskNodes.map(async (task) => {
+              const { data: parentData } = await api.GET('/nodes/{id}/parents', {
+                params: { path: { id: task.id } },
+              });
+              if (parentData && parentData.nodes.length > 0) {
+                titles[task.id] = getNodeTitle(parentData.nodes[0]);
+              }
+            }),
+          );
+          setParentTitles(titles);
+        }
+      } finally {
+        setLoading(false);
+      }
+    };
     fetchTasks();
-  }, [fetchTasks, refreshKey]);
+  }, [searchDebounced, refreshKey, reloadCount]);
 
   const groupedTasks: Record<TaskStatus, Task[]> = {
     backlog: [],
@@ -133,7 +140,7 @@ export function KanbanBoard({ onSelectTask, refreshKey }: KanbanBoardProps) {
       });
     } catch {
       // Revert on failure
-      fetchTasks();
+      setReloadCount((c) => c + 1);
     }
   };
 

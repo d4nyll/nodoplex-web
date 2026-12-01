@@ -29,7 +29,7 @@ export function LinkNodeDialog({ open, onOpenChange, sourceNode, onLinked }: Lin
 
   // Search
   useEffect(() => {
-    if (!search) { setResults([]); return; }
+    if (!search) return;
     const timer = setTimeout(async () => {
       const { data } = await api.GET('/nodes', {
         params: { query: { search, limit: 10 } },
@@ -127,7 +127,11 @@ export function LinkNodeDialog({ open, onOpenChange, sourceNode, onLinked }: Lin
                 className={styles.input}
                 placeholder="Search for a node..."
                 value={search}
-                onChange={(e) => { setSearch(e.target.value); setSelectedTarget(null); }}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setSelectedTarget(null);
+                  if (!e.target.value) setResults([]);
+                }}
               />
               {results.length > 0 && (
                 <div className={styles.searchResults}>

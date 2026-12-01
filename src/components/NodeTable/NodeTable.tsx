@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { ChevronUp, ChevronDown, ChevronsUpDown, Search, CalendarDays } from 'lucide-react';
 import {
   api,
@@ -22,10 +22,17 @@ type SortDir = 'asc' | 'desc';
 
 const PAGE_SIZES = [25, 50, 100] as const;
 
+function SortIcon({ field, sortField, sortDir }: { field: SortField; sortField: SortField; sortDir: SortDir }) {
+  if (sortField !== field) return <ChevronsUpDown size={14} className={styles.sortIcon} />;
+  return sortDir === 'asc'
+    ? <ChevronUp size={14} className={`${styles.sortIcon} ${styles.active}`} />
+    : <ChevronDown size={14} className={`${styles.sortIcon} ${styles.active}`} />;
+}
+
 export function NodeTable({ onSelectNode, refreshKey }: NodeTableProps) {
   const [nodes, setNodes] = useState<Node[]>([]);
   const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   // Filters
   const [typeFilter, setTypeFilter] = useState<NodeType | ''>('');
@@ -50,37 +57,46 @@ export function NodeTable({ onSelectNode, refreshKey }: NodeTableProps) {
   }, [searchQuery]);
 
   // Reset offset when filters change
-  useEffect(() => {
+  const filterKey = JSON.stringify([typeFilter, searchDebounced, pageSize, dateFrom, dateTo]);
+  const [prevFilterKey, setPrevFilterKey] = useState(filterKey);
+  if (filterKey !== prevFilterKey) {
+    setPrevFilterKey(filterKey);
     setOffset(0);
-  }, [typeFilter, searchDebounced, pageSize, dateFrom, dateTo]);
+  }
 
-  const fetchNodes = useCallback(async () => {
+  // Show loading whenever the query changes; the fetch effect clears it
+  const queryKey = JSON.stringify([typeFilter, searchDebounced, offset, pageSize, refreshKey]);
+  const [prevQueryKey, setPrevQueryKey] = useState(queryKey);
+  if (queryKey !== prevQueryKey) {
+    setPrevQueryKey(queryKey);
     setLoading(true);
-    try {
-      const { data } = await api.GET('/nodes', {
-        params: {
-          query: {
-            type: typeFilter || undefined,
-            search: searchDebounced || undefined,
-            offset,
-            limit: pageSize,
-          },
-        },
-      });
-      if (data) {
-        setNodes(data.nodes);
-        setTotal(data.total);
-      }
-    } catch {
-      // Silently handle - nodes will be empty
-    } finally {
-      setLoading(false);
-    }
-  }, [typeFilter, searchDebounced, offset, pageSize]);
+  }
 
   useEffect(() => {
+    const fetchNodes = async () => {
+      try {
+        const { data } = await api.GET('/nodes', {
+          params: {
+            query: {
+              type: typeFilter || undefined,
+              search: searchDebounced || undefined,
+              offset,
+              limit: pageSize,
+            },
+          },
+        });
+        if (data) {
+          setNodes(data.nodes);
+          setTotal(data.total);
+        }
+      } catch {
+        // Silently handle - nodes will be empty
+      } finally {
+        setLoading(false);
+      }
+    };
     fetchNodes();
-  }, [fetchNodes, refreshKey]);
+  }, [typeFilter, searchDebounced, offset, pageSize, refreshKey]);
 
   const handleSort = (field: SortField) => {
     if (sortField === field) {
@@ -135,13 +151,6 @@ export function NodeTable({ onSelectNode, refreshKey }: NodeTableProps) {
 
   const totalPages = Math.ceil(total / pageSize);
   const currentPage = Math.floor(offset / pageSize) + 1;
-
-  const SortIcon = ({ field }: { field: SortField }) => {
-    if (sortField !== field) return <ChevronsUpDown size={14} className={styles.sortIcon} />;
-    return sortDir === 'asc'
-      ? <ChevronUp size={14} className={`${styles.sortIcon} ${styles.active}`} />
-      : <ChevronDown size={14} className={`${styles.sortIcon} ${styles.active}`} />;
-  };
 
   return (
     <div className={styles.wrapper}>
@@ -209,20 +218,20 @@ export function NodeTable({ onSelectNode, refreshKey }: NodeTableProps) {
           <thead>
             <tr>
               <th onClick={() => handleSort('type')} style={{ width: 120 }}>
-                Type <SortIcon field="type" />
+                Type <SortIcon field="type" sortField={sortField} sortDir={sortDir} />
               </th>
               <th onClick={() => handleSort('title')}>
-                Title <SortIcon field="title" />
+                Title <SortIcon field="title" sortField={sortField} sortDir={sortDir} />
               </th>
               <th>Description</th>
               <th onClick={() => handleSort('status')} style={{ width: 120 }}>
-                Status <SortIcon field="status" />
+                Status <SortIcon field="status" sortField={sortField} sortDir={sortDir} />
               </th>
               <th onClick={() => handleSort('priority')} style={{ width: 90 }}>
-                Priority <SortIcon field="priority" />
+                Priority <SortIcon field="priority" sortField={sortField} sortDir={sortDir} />
               </th>
               <th onClick={() => handleSort('targetDate')} style={{ width: 120 }}>
-                Target Date <SortIcon field="targetDate" />
+                Target Date <SortIcon field="targetDate" sortField={sortField} sortDir={sortDir} />
               </th>
               <th style={{ width: 200 }}>ID</th>
             </tr>

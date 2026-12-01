@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { X, Pencil, Trash2, Link, Unlink, ChevronRight } from 'lucide-react';
 import {
   api,
@@ -33,6 +33,8 @@ export function DetailPanel({ nodeId, onClose, onDeleted, onUpdated, onNavigate 
 
   const [lineage, setLineage] = useState<Node[]>([]);
   const [linkDialogOpen, setLinkDialogOpen] = useState(false);
+  const [reloadCount, setReloadCount] = useState(0);
+  const reload = () => setReloadCount((c) => c + 1);
 
   // Edit state
   const [editTitle, setEditTitle] = useState('');
@@ -48,47 +50,59 @@ export function DetailPanel({ nodeId, onClose, onDeleted, onUpdated, onNavigate 
   const [editUrl, setEditUrl] = useState('');
   const [editMessage, setEditMessage] = useState('');
 
-  const fetchNode = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const [nodeRes, lineageRes] = await Promise.all([
-        api.GET('/nodes/{id}', { params: { path: { id: nodeId } } }),
-        api.GET('/nodes/{id}/lineage', { params: { path: { id: nodeId } } }),
-      ]);
-      if (lineageRes.data) setLineage(lineageRes.data.nodes);
-      const result = nodeRes.data;
-      if (result) {
-        setData(result);
-        // Initialize edit state
-        const n = result.node;
-        if (n.type !== 'gitref') {
-          setEditTitle(n.title);
-          setEditDescription(n.description ?? '');
-        }
-        if (n.type === 'goal') setEditTargetDate(n.targetDate ?? '');
-        if (n.type === 'feature') setEditPriority(n.priority?.toString() ?? '');
-        if (n.type === 'requirement') setEditAcceptanceCriteria(n.acceptanceCriteria ?? '');
-        if (n.type === 'task') setEditStatus(n.status);
-        if (n.type === 'gitref') {
-          setEditRepo(n.repo);
-          setEditRef(n.ref);
-          setEditUrl(n.url ?? '');
-          setEditMessage(n.message ?? '');
-        }
-      }
-    } catch {
-      setError('Failed to load node');
-    } finally {
-      setLoading(false);
-    }
-  }, [nodeId]);
-
-  useEffect(() => {
-    fetchNode();
+  // Leave edit and delete-confirm mode when switching nodes
+  const [prevNodeId, setPrevNodeId] = useState(nodeId);
+  if (nodeId !== prevNodeId) {
+    setPrevNodeId(nodeId);
     setEditing(false);
     setConfirmDelete(false);
-  }, [fetchNode]);
+  }
+
+  // Show loading whenever a fetch starts; the fetch effect clears it
+  const fetchKey = JSON.stringify([nodeId, reloadCount]);
+  const [prevFetchKey, setPrevFetchKey] = useState(fetchKey);
+  if (fetchKey !== prevFetchKey) {
+    setPrevFetchKey(fetchKey);
+    setLoading(true);
+    setError('');
+  }
+
+  useEffect(() => {
+    const fetchNode = async () => {
+      try {
+        const [nodeRes, lineageRes] = await Promise.all([
+          api.GET('/nodes/{id}', { params: { path: { id: nodeId } } }),
+          api.GET('/nodes/{id}/lineage', { params: { path: { id: nodeId } } }),
+        ]);
+        if (lineageRes.data) setLineage(lineageRes.data.nodes);
+        const result = nodeRes.data;
+        if (result) {
+          setData(result);
+          // Initialize edit state
+          const n = result.node;
+          if (n.type !== 'gitref') {
+            setEditTitle(n.title);
+            setEditDescription(n.description ?? '');
+          }
+          if (n.type === 'goal') setEditTargetDate(n.targetDate ?? '');
+          if (n.type === 'feature') setEditPriority(n.priority?.toString() ?? '');
+          if (n.type === 'requirement') setEditAcceptanceCriteria(n.acceptanceCriteria ?? '');
+          if (n.type === 'task') setEditStatus(n.status);
+          if (n.type === 'gitref') {
+            setEditRepo(n.repo);
+            setEditRef(n.ref);
+            setEditUrl(n.url ?? '');
+            setEditMessage(n.message ?? '');
+          }
+        }
+      } catch {
+        setError('Failed to load node');
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchNode();
+  }, [nodeId, reloadCount]);
 
   const handleSave = async () => {
     if (!data) return;
@@ -128,7 +142,7 @@ export function DetailPanel({ nodeId, onClose, onDeleted, onUpdated, onNavigate 
       });
       if (apiError) throw new Error(apiError.message);
       setEditing(false);
-      await fetchNode();
+      reload();
       onUpdated();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save');
@@ -445,7 +459,7 @@ export function DetailPanel({ nodeId, onClose, onDeleted, onUpdated, onNavigate 
                           await api.DELETE('/edges', {
                             body: { sourceId: p.id, targetId: nodeId, type: edgeType },
                           });
-                          fetchNode();
+                          reload();
                           onUpdated();
                         }}
                       >
@@ -480,7 +494,7 @@ export function DetailPanel({ nodeId, onClose, onDeleted, onUpdated, onNavigate 
                           await api.DELETE('/edges', {
                             body: { sourceId: nodeId, targetId: c.id, type: edgeType },
                           });
-                          fetchNode();
+                          reload();
                           onUpdated();
                         }}
                       >
@@ -496,7 +510,7 @@ export function DetailPanel({ nodeId, onClose, onDeleted, onUpdated, onNavigate 
 
         {editing && (
           <div className={styles.footer}>
-            <button className={styles.cancelBtn} onClick={() => { setEditing(false); fetchNode(); }}>
+            <button className={styles.cancelBtn} onClick={() => { setEditing(false); reload(); }}>
               Cancel
             </button>
             <button className={styles.saveBtn} onClick={handleSave} disabled={saving}>
@@ -511,7 +525,7 @@ export function DetailPanel({ nodeId, onClose, onDeleted, onUpdated, onNavigate 
           open={linkDialogOpen}
           onOpenChange={setLinkDialogOpen}
           sourceNode={node}
-          onLinked={() => { fetchNode(); onUpdated(); }}
+          onLinked={() => { reload(); onUpdated(); }}
         />
       )}
     </>
