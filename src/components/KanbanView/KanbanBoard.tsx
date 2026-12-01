@@ -16,7 +16,6 @@ import {
   TASK_STATUSES,
   getNodeTitle,
   type TaskStatus,
-  type Node,
 } from '../../api/client';
 import type { components } from '../../api/schema';
 import { KanbanColumn } from './KanbanColumn';

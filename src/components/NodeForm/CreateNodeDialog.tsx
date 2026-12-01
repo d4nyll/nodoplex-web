@@ -123,7 +123,6 @@ export function CreateNodeDialog({ open, onOpenChange, onCreated }: CreateNodeDi
       // If type changed, cascade: remove any children whose type is no longer valid
       if (updates.type !== undefined) {
         // Trim chain from index+1 onwards if child types become invalid
-        const validChildren = VALID_CHILD_TYPES[next[index].type];
         for (let i = index + 1; i < next.length; i++) {
           const parentType = next[i - 1].type;
           const allowedTypes = VALID_CHILD_TYPES[parentType];

@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import type { NodeType, ChangeEntry } from '../api/client';
+import type { NodeType } from '../api/client';
 
 const API_BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:8080';
 
