@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { NodeTable } from '../components/NodeTable/NodeTable';
 import { DetailPanel } from '../components/Layout/DetailPanel';
-import { useAppContext } from '../components/Layout/AppShell';
+import { useAppContext } from '../components/Layout/AppContext';
 import type { Node } from '../api/client';
 
 export function TableView() {

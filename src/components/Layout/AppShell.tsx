@@ -1,24 +1,9 @@
-import { useState, createContext, useContext, useCallback } from 'react';
+import { useState, useCallback } from 'react';
 import { Outlet } from 'react-router';
 import { Sidebar } from './Sidebar';
 import { CreateNodeDialog } from '../NodeForm/CreateNodeDialog';
+import { AppContext, type AppContextValue } from './AppContext';
 import styles from './AppShell.module.css';
-
-interface AppContextValue {
-  refreshKey: number;
-  refresh: () => void;
-  openCreateDialog: () => void;
-}
-
-const AppContext = createContext<AppContextValue>({
-  refreshKey: 0,
-  refresh: () => {},
-  openCreateDialog: () => {},
-});
-
-export function useAppContext() {
-  return useContext(AppContext);
-}
 
 export function AppShell() {
   const [collapsed, setCollapsed] = useState(false);
