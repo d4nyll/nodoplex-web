@@ -1,5 +1,14 @@
 # React + TypeScript + Vite
 
+## Configuration
+
+The app reads these Vite environment variables when it starts or builds, from the shell or from an `.env.local` file:
+
+- `VITE_API_URL`: the base URL of the Nodoplex API. Defaults to `http://localhost:8080`.
+- `VITE_NODOPLEX_NAMESPACE`: the Nodoplex namespace that every API request and the activity stream use. Defaults to `default`. The app percent-encodes the value in URLs, and it shows no nodes from other namespaces.
+
+For example, `VITE_NODOPLEX_NAMESPACE=acme npm run dev` runs the app against the `acme` namespace.
+
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
 Currently, two official plugins are available:

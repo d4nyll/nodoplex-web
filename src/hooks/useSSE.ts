@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import type { NodeType } from '../api/client';
+import { NAMESPACE, type NodeType } from '../api/client';
 
 const API_BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:8080';
 
@@ -35,7 +35,7 @@ export function useSSE(options: UseSSEOptions = {}) {
     for (const t of typeKey.split(',').filter(Boolean)) {
       params.append('type', t);
     }
-    const url = `${API_BASE}/subscribe${params.toString() ? '?' + params.toString() : ''}`;
+    const url = `${API_BASE}/namespaces/${encodeURIComponent(NAMESPACE)}/subscribe${params.toString() ? '?' + params.toString() : ''}`;
 
     const es = new EventSource(url);
 

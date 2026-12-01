@@ -4,11 +4,14 @@
  */
 
 export interface paths {
-    "/nodes": {
+    "/namespaces/{namespace}/nodes": {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                /** @description Opaque identifier of the namespace the request operates in: 1 to 256 characters of valid UTF-8, with no control characters, and not `.` or `..`. Nodoplex attaches no meaning to the value. */
+                namespace: components["parameters"]["Namespace"];
+            };
             cookie?: never;
         };
         /** List and filter nodes */
@@ -22,11 +25,13 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/nodes/{id}": {
+    "/namespaces/{namespace}/nodes/{id}": {
         parameters: {
             query?: never;
             header?: never;
             path: {
+                /** @description Opaque identifier of the namespace the request operates in: 1 to 256 characters of valid UTF-8, with no control characters, and not `.` or `..`. Nodoplex attaches no meaning to the value. */
+                namespace: components["parameters"]["Namespace"];
                 id: components["parameters"]["NodeId"];
             };
             cookie?: never;
@@ -43,16 +48,22 @@ export interface paths {
         patch: operations["updateNode"];
         trace?: never;
     };
-    "/edges": {
+    "/namespaces/{namespace}/edges": {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                /** @description Opaque identifier of the namespace the request operates in: 1 to 256 characters of valid UTF-8, with no control characters, and not `.` or `..`. Nodoplex attaches no meaning to the value. */
+                namespace: components["parameters"]["Namespace"];
+            };
             cookie?: never;
         };
         get?: never;
         put?: never;
-        /** Create an edge between two nodes */
+        /**
+         * Create an edge between two nodes
+         * @description Both nodes must exist in the request's namespace. `BREAKS_DOWN_TO` and `IMPLEMENTED_BY` follow the breakdown hierarchy (vision → goal → feature → requirement → task → gitref). `DEPENDS_ON` means the source depends on the target; both nodes must have the same type, a node can't depend on itself, and an edge that would close a cycle of `DEPENDS_ON` edges is rejected with 409. Creating a `DEPENDS_ON` edge that already exists is idempotent and returns 201 without creating a second edge.
+         */
         post: operations["createEdge"];
         /** Delete an edge between two nodes */
         delete: operations["deleteEdge"];
@@ -61,16 +72,21 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/nodes/{id}/children": {
+    "/namespaces/{namespace}/nodes/{id}/children": {
         parameters: {
             query?: never;
             header?: never;
             path: {
+                /** @description Opaque identifier of the namespace the request operates in: 1 to 256 characters of valid UTF-8, with no control characters, and not `.` or `..`. Nodoplex attaches no meaning to the value. */
+                namespace: components["parameters"]["Namespace"];
                 id: components["parameters"]["NodeId"];
             };
             cookie?: never;
         };
-        /** Get direct children of a node */
+        /**
+         * Get direct children of a node
+         * @description Follows BREAKS_DOWN_TO and IMPLEMENTED_BY edges only; DEPENDS_ON edges are ignored.
+         */
         get: operations["getChildren"];
         put?: never;
         post?: never;
@@ -80,16 +96,21 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/nodes/{id}/parents": {
+    "/namespaces/{namespace}/nodes/{id}/parents": {
         parameters: {
             query?: never;
             header?: never;
             path: {
+                /** @description Opaque identifier of the namespace the request operates in: 1 to 256 characters of valid UTF-8, with no control characters, and not `.` or `..`. Nodoplex attaches no meaning to the value. */
+                namespace: components["parameters"]["Namespace"];
                 id: components["parameters"]["NodeId"];
             };
             cookie?: never;
         };
-        /** Get direct parents of a node */
+        /**
+         * Get direct parents of a node
+         * @description Follows BREAKS_DOWN_TO and IMPLEMENTED_BY edges only; DEPENDS_ON edges are ignored.
+         */
         get: operations["getParents"];
         put?: never;
         post?: never;
@@ -99,16 +120,21 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/nodes/{id}/subtree": {
+    "/namespaces/{namespace}/nodes/{id}/subtree": {
         parameters: {
             query?: never;
             header?: never;
             path: {
+                /** @description Opaque identifier of the namespace the request operates in: 1 to 256 characters of valid UTF-8, with no control characters, and not `.` or `..`. Nodoplex attaches no meaning to the value. */
+                namespace: components["parameters"]["Namespace"];
                 id: components["parameters"]["NodeId"];
             };
             cookie?: never;
         };
-        /** Get the full descendant tree of a node (recursive) */
+        /**
+         * Get the full descendant tree of a node (recursive)
+         * @description Follows BREAKS_DOWN_TO and IMPLEMENTED_BY edges only; DEPENDS_ON edges are ignored.
+         */
         get: operations["getSubtree"];
         put?: never;
         post?: never;
@@ -118,16 +144,21 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/nodes/{id}/lineage": {
+    "/namespaces/{namespace}/nodes/{id}/lineage": {
         parameters: {
             query?: never;
             header?: never;
             path: {
+                /** @description Opaque identifier of the namespace the request operates in: 1 to 256 characters of valid UTF-8, with no control characters, and not `.` or `..`. Nodoplex attaches no meaning to the value. */
+                namespace: components["parameters"]["Namespace"];
                 id: components["parameters"]["NodeId"];
             };
             cookie?: never;
         };
-        /** Trace ancestors up to the root Vision */
+        /**
+         * Trace ancestors up to the root Vision
+         * @description Follows BREAKS_DOWN_TO and IMPLEMENTED_BY edges only; DEPENDS_ON edges are ignored.
+         */
         get: operations["getLineage"];
         put?: never;
         post?: never;
@@ -137,16 +168,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/subscribe": {
+    "/namespaces/{namespace}/nodes/{id}/dependencies": {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                /** @description Opaque identifier of the namespace the request operates in: 1 to 256 characters of valid UTF-8, with no control characters, and not `.` or `..`. Nodoplex attaches no meaning to the value. */
+                namespace: components["parameters"]["Namespace"];
+                id: components["parameters"]["NodeId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get the nodes this node depends on
+         * @description Targets of the node's outgoing DEPENDS_ON edges.
+         */
+        get: operations["getDependencies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/namespaces/{namespace}/nodes/{id}/dependents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Opaque identifier of the namespace the request operates in: 1 to 256 characters of valid UTF-8, with no control characters, and not `.` or `..`. Nodoplex attaches no meaning to the value. */
+                namespace: components["parameters"]["Namespace"];
+                id: components["parameters"]["NodeId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get the nodes that depend on this node
+         * @description Sources of the node's incoming DEPENDS_ON edges.
+         */
+        get: operations["getDependents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/namespaces/{namespace}/subscribe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Opaque identifier of the namespace the request operates in: 1 to 256 characters of valid UTF-8, with no control characters, and not `.` or `..`. Nodoplex attaches no meaning to the value. */
+                namespace: components["parameters"]["Namespace"];
+            };
             cookie?: never;
         };
         /**
          * SSE stream of node changes
-         * @description Server-Sent Events stream filtered by node type(s). If no type param is provided, all changes are streamed. Each event includes a changeId that clients can use to resume via the /changes endpoint.
+         * @description Server-Sent Events stream of node changes in the namespace, filtered by node type(s). If no type param is provided, all changes in the namespace are streamed. Each event includes a changeId that clients can use to resume via the /changes endpoint.
          */
         get: operations["subscribe"];
         put?: never;
@@ -157,11 +239,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/changes": {
+    "/namespaces/{namespace}/changes": {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                /** @description Opaque identifier of the namespace the request operates in: 1 to 256 characters of valid UTF-8, with no control characters, and not `.` or `..`. Nodoplex attaches no meaning to the value. */
+                namespace: components["parameters"]["Namespace"];
+            };
             cookie?: never;
         };
         /**
@@ -186,7 +271,7 @@ export interface components {
         /** @enum {string} */
         TaskStatus: "backlog" | "in_progress" | "done" | "blocked";
         /** @enum {string} */
-        EdgeType: "BREAKS_DOWN_TO" | "IMPLEMENTED_BY";
+        EdgeType: "BREAKS_DOWN_TO" | "IMPLEMENTED_BY" | "DEPENDS_ON";
         /** @enum {string} */
         GitRefKind: "commit" | "branch";
         /** @enum {string} */
@@ -446,6 +531,8 @@ export interface components {
         };
     };
     parameters: {
+        /** @description Opaque identifier of the namespace the request operates in: 1 to 256 characters of valid UTF-8, with no control characters, and not `.` or `..`. Nodoplex attaches no meaning to the value. */
+        Namespace: string;
         NodeId: string;
     };
     requestBodies: never;
@@ -466,7 +553,10 @@ export interface operations {
                 limit?: number;
             };
             header?: never;
-            path?: never;
+            path: {
+                /** @description Opaque identifier of the namespace the request operates in: 1 to 256 characters of valid UTF-8, with no control characters, and not `.` or `..`. Nodoplex attaches no meaning to the value. */
+                namespace: components["parameters"]["Namespace"];
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -487,7 +577,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                /** @description Opaque identifier of the namespace the request operates in: 1 to 256 characters of valid UTF-8, with no control characters, and not `.` or `..`. Nodoplex attaches no meaning to the value. */
+                namespace: components["parameters"]["Namespace"];
+            };
             cookie?: never;
         };
         requestBody: {
@@ -513,6 +606,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Opaque identifier of the namespace the request operates in: 1 to 256 characters of valid UTF-8, with no control characters, and not `.` or `..`. Nodoplex attaches no meaning to the value. */
+                namespace: components["parameters"]["Namespace"];
                 id: components["parameters"]["NodeId"];
             };
             cookie?: never;
@@ -528,6 +623,7 @@ export interface operations {
                     "application/json": components["schemas"]["NodeWithRelationships"];
                 };
             };
+            400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
         };
     };
@@ -536,6 +632,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Opaque identifier of the namespace the request operates in: 1 to 256 characters of valid UTF-8, with no control characters, and not `.` or `..`. Nodoplex attaches no meaning to the value. */
+                namespace: components["parameters"]["Namespace"];
                 id: components["parameters"]["NodeId"];
             };
             cookie?: never;
@@ -549,6 +647,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
         };
     };
@@ -557,6 +656,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Opaque identifier of the namespace the request operates in: 1 to 256 characters of valid UTF-8, with no control characters, and not `.` or `..`. Nodoplex attaches no meaning to the value. */
+                namespace: components["parameters"]["Namespace"];
                 id: components["parameters"]["NodeId"];
             };
             cookie?: never;
@@ -584,7 +685,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                /** @description Opaque identifier of the namespace the request operates in: 1 to 256 characters of valid UTF-8, with no control characters, and not `.` or `..`. Nodoplex attaches no meaning to the value. */
+                namespace: components["parameters"]["Namespace"];
+            };
             cookie?: never;
         };
         requestBody: {
@@ -604,13 +708,25 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
+            /** @description The edge would create a cycle of DEPENDS_ON edges */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     deleteEdge: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                /** @description Opaque identifier of the namespace the request operates in: 1 to 256 characters of valid UTF-8, with no control characters, and not `.` or `..`. Nodoplex attaches no meaning to the value. */
+                namespace: components["parameters"]["Namespace"];
+            };
             cookie?: never;
         };
         requestBody: {
@@ -626,6 +742,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
         };
     };
@@ -634,6 +751,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Opaque identifier of the namespace the request operates in: 1 to 256 characters of valid UTF-8, with no control characters, and not `.` or `..`. Nodoplex attaches no meaning to the value. */
+                namespace: components["parameters"]["Namespace"];
                 id: components["parameters"]["NodeId"];
             };
             cookie?: never;
@@ -649,6 +768,7 @@ export interface operations {
                     "application/json": components["schemas"]["NodeArray"];
                 };
             };
+            400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
         };
     };
@@ -657,6 +777,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Opaque identifier of the namespace the request operates in: 1 to 256 characters of valid UTF-8, with no control characters, and not `.` or `..`. Nodoplex attaches no meaning to the value. */
+                namespace: components["parameters"]["Namespace"];
                 id: components["parameters"]["NodeId"];
             };
             cookie?: never;
@@ -672,6 +794,7 @@ export interface operations {
                     "application/json": components["schemas"]["NodeArray"];
                 };
             };
+            400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
         };
     };
@@ -680,6 +803,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Opaque identifier of the namespace the request operates in: 1 to 256 characters of valid UTF-8, with no control characters, and not `.` or `..`. Nodoplex attaches no meaning to the value. */
+                namespace: components["parameters"]["Namespace"];
                 id: components["parameters"]["NodeId"];
             };
             cookie?: never;
@@ -695,6 +820,7 @@ export interface operations {
                     "application/json": components["schemas"]["TreeNode"];
                 };
             };
+            400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
         };
     };
@@ -703,6 +829,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Opaque identifier of the namespace the request operates in: 1 to 256 characters of valid UTF-8, with no control characters, and not `.` or `..`. Nodoplex attaches no meaning to the value. */
+                namespace: components["parameters"]["Namespace"];
                 id: components["parameters"]["NodeId"];
             };
             cookie?: never;
@@ -718,6 +846,59 @@ export interface operations {
                     "application/json": components["schemas"]["NodeArray"];
                 };
             };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getDependencies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Opaque identifier of the namespace the request operates in: 1 to 256 characters of valid UTF-8, with no control characters, and not `.` or `..`. Nodoplex attaches no meaning to the value. */
+                namespace: components["parameters"]["Namespace"];
+                id: components["parameters"]["NodeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List of nodes this node depends on */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NodeArray"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getDependents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Opaque identifier of the namespace the request operates in: 1 to 256 characters of valid UTF-8, with no control characters, and not `.` or `..`. Nodoplex attaches no meaning to the value. */
+                namespace: components["parameters"]["Namespace"];
+                id: components["parameters"]["NodeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List of nodes that depend on this node */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NodeArray"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
         };
     };
@@ -728,7 +909,10 @@ export interface operations {
                 type?: components["schemas"]["NodeType"][];
             };
             header?: never;
-            path?: never;
+            path: {
+                /** @description Opaque identifier of the namespace the request operates in: 1 to 256 characters of valid UTF-8, with no control characters, and not `.` or `..`. Nodoplex attaches no meaning to the value. */
+                namespace: components["parameters"]["Namespace"];
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -742,6 +926,7 @@ export interface operations {
                     "text/event-stream": string;
                 };
             };
+            400: components["responses"]["BadRequest"];
         };
     };
     listChanges: {
@@ -754,7 +939,10 @@ export interface operations {
                 limit?: number;
             };
             header?: never;
-            path?: never;
+            path: {
+                /** @description Opaque identifier of the namespace the request operates in: 1 to 256 characters of valid UTF-8, with no control characters, and not `.` or `..`. Nodoplex attaches no meaning to the value. */
+                namespace: components["parameters"]["Namespace"];
+            };
             cookie?: never;
         };
         requestBody?: never;

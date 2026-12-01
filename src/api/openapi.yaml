@@ -6,7 +6,15 @@ info:
     goals, features, requirements, tasks, git refs) are stored as nodes in a
     Neo4j graph connected by directed edges, giving every stakeholder a single
     shared view of how work connects to company goals.
-  version: "0.1.0"
+
+
+    Every node belongs to exactly one namespace, an opaque string chosen by
+    the caller when the node is created. Every operation is scoped to the
+    namespace in its path: nodes in other namespaces behave exactly like
+    nodes that don't exist, and edges can only connect nodes in the same
+    namespace. Requests to the unprefixed paths (for example `/nodes`) are
+    rejected with 400.
+  version: "0.2.0"
 
 servers:
   - url: http://localhost:8080
@@ -14,7 +22,10 @@ servers:
 
 paths:
   # ── Nodes CRUD ──────────────────────────────────────────────
-  /nodes:
+  /namespaces/{namespace}/nodes:
+    parameters:
+      - $ref: "#/components/parameters/Namespace"
+
     post:
       operationId: createNode
       summary: Create a node
@@ -73,8 +84,9 @@ paths:
         "400":
           $ref: "#/components/responses/BadRequest"
 
-  /nodes/{id}:
+  /namespaces/{namespace}/nodes/{id}:
     parameters:
+      - $ref: "#/components/parameters/Namespace"
       - $ref: "#/components/parameters/NodeId"
 
     get:
@@ -87,6 +99,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/NodeWithRelationships"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "404":
           $ref: "#/components/responses/NotFound"
 
@@ -117,14 +131,27 @@ paths:
       responses:
         "204":
           description: Node deleted
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "404":
           $ref: "#/components/responses/NotFound"
 
   # ── Edges ───────────────────────────────────────────────────
-  /edges:
+  /namespaces/{namespace}/edges:
+    parameters:
+      - $ref: "#/components/parameters/Namespace"
     post:
       operationId: createEdge
       summary: Create an edge between two nodes
+      description: >
+        Both nodes must exist in the request's namespace. `BREAKS_DOWN_TO`
+        and `IMPLEMENTED_BY` follow the breakdown hierarchy
+        (vision → goal → feature → requirement → task → gitref).
+        `DEPENDS_ON` means the source depends on the target; both nodes must
+        have the same type, a node can't depend on itself, and an edge that
+        would close a cycle of `DEPENDS_ON` edges is rejected with 409.
+        Creating a `DEPENDS_ON` edge that already exists is idempotent and
+        returns 201 without creating a second edge.
       requestBody:
         required: true
         content:
@@ -142,6 +169,12 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          description: The edge would create a cycle of DEPENDS_ON edges
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
     delete:
       operationId: deleteEdge
@@ -155,16 +188,20 @@ paths:
       responses:
         "204":
           description: Edge deleted
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "404":
           $ref: "#/components/responses/NotFound"
 
   # ── Graph Traversal ─────────────────────────────────────────
-  /nodes/{id}/children:
+  /namespaces/{namespace}/nodes/{id}/children:
     parameters:
+      - $ref: "#/components/parameters/Namespace"
       - $ref: "#/components/parameters/NodeId"
     get:
       operationId: getChildren
       summary: Get direct children of a node
+      description: Follows BREAKS_DOWN_TO and IMPLEMENTED_BY edges only; DEPENDS_ON edges are ignored.
       responses:
         "200":
           description: List of child nodes
@@ -172,15 +209,19 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/NodeArray"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "404":
           $ref: "#/components/responses/NotFound"
 
-  /nodes/{id}/parents:
+  /namespaces/{namespace}/nodes/{id}/parents:
     parameters:
+      - $ref: "#/components/parameters/Namespace"
       - $ref: "#/components/parameters/NodeId"
     get:
       operationId: getParents
       summary: Get direct parents of a node
+      description: Follows BREAKS_DOWN_TO and IMPLEMENTED_BY edges only; DEPENDS_ON edges are ignored.
       responses:
         "200":
           description: List of parent nodes
@@ -188,15 +229,19 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/NodeArray"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "404":
           $ref: "#/components/responses/NotFound"
 
-  /nodes/{id}/subtree:
+  /namespaces/{namespace}/nodes/{id}/subtree:
     parameters:
+      - $ref: "#/components/parameters/Namespace"
       - $ref: "#/components/parameters/NodeId"
     get:
       operationId: getSubtree
       summary: Get the full descendant tree of a node (recursive)
+      description: Follows BREAKS_DOWN_TO and IMPLEMENTED_BY edges only; DEPENDS_ON edges are ignored.
       responses:
         "200":
           description: Tree of descendant nodes
@@ -204,15 +249,19 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/TreeNode"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "404":
           $ref: "#/components/responses/NotFound"
 
-  /nodes/{id}/lineage:
+  /namespaces/{namespace}/nodes/{id}/lineage:
     parameters:
+      - $ref: "#/components/parameters/Namespace"
       - $ref: "#/components/parameters/NodeId"
     get:
       operationId: getLineage
       summary: Trace ancestors up to the root Vision
+      description: Follows BREAKS_DOWN_TO and IMPLEMENTED_BY edges only; DEPENDS_ON edges are ignored.
       responses:
         "200":
           description: Ordered list of ancestor nodes from root to this node
@@ -220,17 +269,63 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/NodeArray"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  # ── Dependencies ────────────────────────────────────────────
+  /namespaces/{namespace}/nodes/{id}/dependencies:
+    parameters:
+      - $ref: "#/components/parameters/Namespace"
+      - $ref: "#/components/parameters/NodeId"
+    get:
+      operationId: getDependencies
+      summary: Get the nodes this node depends on
+      description: Targets of the node's outgoing DEPENDS_ON edges.
+      responses:
+        "200":
+          description: List of nodes this node depends on
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NodeArray"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /namespaces/{namespace}/nodes/{id}/dependents:
+    parameters:
+      - $ref: "#/components/parameters/Namespace"
+      - $ref: "#/components/parameters/NodeId"
+    get:
+      operationId: getDependents
+      summary: Get the nodes that depend on this node
+      description: Sources of the node's incoming DEPENDS_ON edges.
+      responses:
+        "200":
+          description: List of nodes that depend on this node
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NodeArray"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "404":
           $ref: "#/components/responses/NotFound"
 
   # ── Changefeed ──────────────────────────────────────────────
-  /subscribe:
+  /namespaces/{namespace}/subscribe:
+    parameters:
+      - $ref: "#/components/parameters/Namespace"
     get:
       operationId: subscribe
       summary: SSE stream of node changes
       description: >
-        Server-Sent Events stream filtered by node type(s). If no type param
-        is provided, all changes are streamed. Each event includes a changeId
+        Server-Sent Events stream of node changes in the namespace, filtered
+        by node type(s). If no type param is provided, all changes in the
+        namespace are streamed. Each event includes a changeId
         that clients can use to resume via the /changes endpoint.
       parameters:
         - name: type
@@ -249,8 +344,12 @@ paths:
             text/event-stream:
               schema:
                 type: string
+        "400":
+          $ref: "#/components/responses/BadRequest"
 
-  /changes:
+  /namespaces/{namespace}/changes:
+    parameters:
+      - $ref: "#/components/parameters/Namespace"
     get:
       operationId: listChanges
       summary: Fetch persisted changes since a given changeId
@@ -290,6 +389,19 @@ paths:
 # ═══════════════════════════════════════════════════════════════
 components:
   parameters:
+    Namespace:
+      name: namespace
+      in: path
+      required: true
+      description: >
+        Opaque identifier of the namespace the request operates in: 1 to 256
+        characters of valid UTF-8, with no control characters, and not `.`
+        or `..`. Nodoplex attaches no meaning to the value.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 256
+
     NodeId:
       name: id
       in: path
@@ -324,7 +436,7 @@ components:
 
     EdgeType:
       type: string
-      enum: [BREAKS_DOWN_TO, IMPLEMENTED_BY]
+      enum: [BREAKS_DOWN_TO, IMPLEMENTED_BY, DEPENDS_ON]
 
     GitRefKind:
       type: string

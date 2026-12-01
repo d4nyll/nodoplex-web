@@ -3,6 +3,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { X, Plus, ArrowDown, Trash2 } from 'lucide-react';
 import {
   api,
+  NAMESPACE,
   NODE_TYPES,
   NODE_TYPE_LABELS,
   TASK_STATUSES,
@@ -159,7 +160,10 @@ export function CreateNodeDialog({ open, onOpenChange, onCreated }: CreateNodeDi
       // Create nodes sequentially
       for (const form of chain) {
         const body = formToRequest(form);
-        const { data, error: apiError } = await api.POST('/nodes', { body });
+        const { data, error: apiError } = await api.POST('/namespaces/{namespace}/nodes', {
+          params: { path: { namespace: NAMESPACE } },
+          body,
+        });
         if (apiError) {
           throw new Error(apiError.message || 'Failed to create node');
         }
@@ -172,7 +176,8 @@ export function CreateNodeDialog({ open, onOpenChange, onCreated }: CreateNodeDi
       for (let i = 0; i < createdIds.length - 1; i++) {
         const parentType = chain[i].type;
         const edgeType = EDGE_TYPE_FOR_CHILD[parentType];
-        const { error: edgeError } = await api.POST('/edges', {
+        const { error: edgeError } = await api.POST('/namespaces/{namespace}/edges', {
+          params: { path: { namespace: NAMESPACE } },
           body: {
             sourceId: createdIds[i],
             targetId: createdIds[i + 1],

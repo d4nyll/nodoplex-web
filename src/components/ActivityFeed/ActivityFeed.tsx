@@ -1,6 +1,7 @@
 import { useState, useCallback } from 'react';
 import {
   api,
+  NAMESPACE,
   NODE_TYPES,
   NODE_TYPE_LABELS,
   type NodeType,
@@ -40,8 +41,9 @@ export function ActivityFeed() {
   const handlePoll = useCallback(async () => {
     setPollLoading(true);
     try {
-      const { data } = await api.GET('/changes', {
+      const { data } = await api.GET('/namespaces/{namespace}/changes', {
         params: {
+          path: { namespace: NAMESPACE },
           query: {
             type: pollType,
             since: pollSince ? Number(pollSince) : undefined,

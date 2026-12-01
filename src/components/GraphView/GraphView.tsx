@@ -15,6 +15,7 @@ import {
 import '@xyflow/react/dist/style.css';
 import {
   api,
+  NAMESPACE,
   NODE_TYPES,
   NODE_TYPE_LABELS,
   EDGE_TYPE_FOR_CHILD,
@@ -70,8 +71,8 @@ function limitGraph(nodes: Node[], edges: { source: string; target: string }[]):
 }
 
 async function loadAllNodes(): Promise<GraphData | null> {
-  const { data } = await api.GET('/nodes', {
-    params: { query: { limit: NODE_LIMIT } },
+  const { data } = await api.GET('/namespaces/{namespace}/nodes', {
+    params: { path: { namespace: NAMESPACE }, query: { limit: NODE_LIMIT } },
   });
   if (!data) return null;
 
@@ -82,8 +83,8 @@ async function loadAllNodes(): Promise<GraphData | null> {
   // Batch: fetch children for each node
   await Promise.all(
     allNodes.map(async (node) => {
-      const { data: childData } = await api.GET('/nodes/{id}/children', {
-        params: { path: { id: node.id } },
+      const { data: childData } = await api.GET('/namespaces/{namespace}/nodes/{id}/children', {
+        params: { path: { namespace: NAMESPACE, id: node.id } },
       });
       if (childData) {
         for (const child of childData.nodes) {
@@ -97,8 +98,8 @@ async function loadAllNodes(): Promise<GraphData | null> {
 }
 
 async function loadSubtree(nodeId: string): Promise<GraphData | null> {
-  const { data } = await api.GET('/nodes/{id}/subtree', {
-    params: { path: { id: nodeId } },
+  const { data } = await api.GET('/namespaces/{namespace}/nodes/{id}/subtree', {
+    params: { path: { namespace: NAMESPACE, id: nodeId } },
   });
   if (!data) return null;
 
@@ -111,8 +112,8 @@ async function loadSubtree(nodeId: string): Promise<GraphData | null> {
 async function loadNeighborhood(nodeId: string): Promise<GraphData> {
   // Fetch lineage (ancestors) and subtree (descendants)
   const [lineageRes, subtreeRes] = await Promise.all([
-    api.GET('/nodes/{id}/lineage', { params: { path: { id: nodeId } } }),
-    api.GET('/nodes/{id}/subtree', { params: { path: { id: nodeId } } }),
+    api.GET('/namespaces/{namespace}/nodes/{id}/lineage', { params: { path: { namespace: NAMESPACE, id: nodeId } } }),
+    api.GET('/namespaces/{namespace}/nodes/{id}/subtree', { params: { path: { namespace: NAMESPACE, id: nodeId } } }),
   ]);
 
   const nodes: Node[] = [];
@@ -175,8 +176,8 @@ export function GraphView({ onSelectNode, selectedNodeId, refreshKey }: GraphVie
   useEffect(() => {
     if (!focalSearch) return;
     const timer = setTimeout(async () => {
-      const { data } = await api.GET('/nodes', {
-        params: { query: { search: focalSearch, limit: 10 } },
+      const { data } = await api.GET('/namespaces/{namespace}/nodes', {
+        params: { path: { namespace: NAMESPACE }, query: { search: focalSearch, limit: 10 } },
       });
       if (data) setSearchResults(data.nodes);
     }, 300);
@@ -268,7 +269,8 @@ export function GraphView({ onSelectNode, selectedNodeId, refreshKey }: GraphVie
       const edgeType = EDGE_TYPE_FOR_CHILD[sourceNode.type];
 
       try {
-        await api.POST('/edges', {
+        await api.POST('/namespaces/{namespace}/edges', {
+          params: { path: { namespace: NAMESPACE } },
           body: {
             sourceId: connection.source,
             targetId: connection.target,

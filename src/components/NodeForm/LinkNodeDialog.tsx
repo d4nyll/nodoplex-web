@@ -3,6 +3,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import {
   api,
+  NAMESPACE,
   NODE_TYPE_LABELS,
   getNodeTitle,
   type Node,
@@ -31,8 +32,8 @@ export function LinkNodeDialog({ open, onOpenChange, sourceNode, onLinked }: Lin
   useEffect(() => {
     if (!search) return;
     const timer = setTimeout(async () => {
-      const { data } = await api.GET('/nodes', {
-        params: { query: { search, limit: 10 } },
+      const { data } = await api.GET('/namespaces/{namespace}/nodes', {
+        params: { path: { namespace: NAMESPACE }, query: { search, limit: 10 } },
       });
       if (data) {
         setResults(data.nodes.filter((n) => n.id !== sourceNode.id));
@@ -50,7 +51,8 @@ export function LinkNodeDialog({ open, onOpenChange, sourceNode, onLinked }: Lin
       const sourceId = direction === 'child' ? sourceNode.id : selectedTarget.id;
       const targetId = direction === 'child' ? selectedTarget.id : sourceNode.id;
 
-      const { error: apiError } = await api.POST('/edges', {
+      const { error: apiError } = await api.POST('/namespaces/{namespace}/edges', {
+        params: { path: { namespace: NAMESPACE } },
         body: { sourceId, targetId, type: edgeType },
       });
       if (apiError) throw new Error(apiError.message);

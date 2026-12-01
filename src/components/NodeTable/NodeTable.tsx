@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { ChevronUp, ChevronDown, ChevronsUpDown, Search, CalendarDays } from 'lucide-react';
 import {
   api,
+  NAMESPACE,
   NODE_TYPES,
   NODE_TYPE_LABELS,
   getNodeTitle,
@@ -75,8 +76,9 @@ export function NodeTable({ onSelectNode, refreshKey }: NodeTableProps) {
   useEffect(() => {
     const fetchNodes = async () => {
       try {
-        const { data } = await api.GET('/nodes', {
+        const { data } = await api.GET('/namespaces/{namespace}/nodes', {
           params: {
+            path: { namespace: NAMESPACE },
             query: {
               type: typeFilter || undefined,
               search: searchDebounced || undefined,

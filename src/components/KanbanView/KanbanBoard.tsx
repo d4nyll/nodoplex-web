@@ -13,6 +13,7 @@ import {
 import { Search } from 'lucide-react';
 import {
   api,
+  NAMESPACE,
   TASK_STATUSES,
   getNodeTitle,
   type TaskStatus,
@@ -59,8 +60,9 @@ export function KanbanBoard({ onSelectTask, refreshKey }: KanbanBoardProps) {
   useEffect(() => {
     const fetchTasks = async () => {
       try {
-        const { data } = await api.GET('/nodes', {
+        const { data } = await api.GET('/namespaces/{namespace}/nodes', {
           params: {
+            path: { namespace: NAMESPACE },
             query: {
               type: 'task',
               search: searchDebounced || undefined,
@@ -76,8 +78,8 @@ export function KanbanBoard({ onSelectTask, refreshKey }: KanbanBoardProps) {
           const titles: Record<string, string> = {};
           await Promise.all(
             taskNodes.map(async (task) => {
-              const { data: parentData } = await api.GET('/nodes/{id}/parents', {
-                params: { path: { id: task.id } },
+              const { data: parentData } = await api.GET('/namespaces/{namespace}/nodes/{id}/parents', {
+                params: { path: { namespace: NAMESPACE, id: task.id } },
               });
               if (parentData && parentData.nodes.length > 0) {
                 titles[task.id] = getNodeTitle(parentData.nodes[0]);
@@ -134,8 +136,8 @@ export function KanbanBoard({ onSelectTask, refreshKey }: KanbanBoardProps) {
     );
 
     try {
-      await api.PATCH('/nodes/{id}', {
-        params: { path: { id: task.id } },
+      await api.PATCH('/namespaces/{namespace}/nodes/{id}', {
+        params: { path: { namespace: NAMESPACE, id: task.id } },
         body: { status: targetStatus },
       });
     } catch {

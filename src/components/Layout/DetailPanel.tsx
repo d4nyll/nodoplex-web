@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { X, Pencil, Trash2, Link, Unlink, ChevronRight } from 'lucide-react';
 import {
   api,
+  NAMESPACE,
   getNodeTitle,
   TASK_STATUSES,
   TASK_STATUS_LABELS,
@@ -71,8 +72,8 @@ export function DetailPanel({ nodeId, onClose, onDeleted, onUpdated, onNavigate 
     const fetchNode = async () => {
       try {
         const [nodeRes, lineageRes] = await Promise.all([
-          api.GET('/nodes/{id}', { params: { path: { id: nodeId } } }),
-          api.GET('/nodes/{id}/lineage', { params: { path: { id: nodeId } } }),
+          api.GET('/namespaces/{namespace}/nodes/{id}', { params: { path: { namespace: NAMESPACE, id: nodeId } } }),
+          api.GET('/namespaces/{namespace}/nodes/{id}/lineage', { params: { path: { namespace: NAMESPACE, id: nodeId } } }),
         ]);
         if (lineageRes.data) setLineage(lineageRes.data.nodes);
         const result = nodeRes.data;
@@ -136,8 +137,8 @@ export function DetailPanel({ nodeId, onClose, onDeleted, onUpdated, onNavigate 
     }
 
     try {
-      const { error: apiError } = await api.PATCH('/nodes/{id}', {
-        params: { path: { id: nodeId } },
+      const { error: apiError } = await api.PATCH('/namespaces/{namespace}/nodes/{id}', {
+        params: { path: { namespace: NAMESPACE, id: nodeId } },
         body,
       });
       if (apiError) throw new Error(apiError.message);
@@ -153,8 +154,8 @@ export function DetailPanel({ nodeId, onClose, onDeleted, onUpdated, onNavigate 
 
   const handleDelete = async () => {
     try {
-      const { error: apiError } = await api.DELETE('/nodes/{id}', {
-        params: { path: { id: nodeId } },
+      const { error: apiError } = await api.DELETE('/namespaces/{namespace}/nodes/{id}', {
+        params: { path: { namespace: NAMESPACE, id: nodeId } },
       });
       if (apiError) throw new Error(apiError.message);
       onClose();
@@ -456,7 +457,8 @@ export function DetailPanel({ nodeId, onClose, onDeleted, onUpdated, onNavigate 
                           e.stopPropagation();
                           // Determine edge type: parent->this
                           const edgeType = EDGE_TYPE_FOR_CHILD[p.type];
-                          await api.DELETE('/edges', {
+                          await api.DELETE('/namespaces/{namespace}/edges', {
+                            params: { path: { namespace: NAMESPACE } },
                             body: { sourceId: p.id, targetId: nodeId, type: edgeType },
                           });
                           reload();
@@ -491,7 +493,8 @@ export function DetailPanel({ nodeId, onClose, onDeleted, onUpdated, onNavigate 
                         onClick={async (e) => {
                           e.stopPropagation();
                           const edgeType = EDGE_TYPE_FOR_CHILD[node.type];
-                          await api.DELETE('/edges', {
+                          await api.DELETE('/namespaces/{namespace}/edges', {
+                            params: { path: { namespace: NAMESPACE } },
                             body: { sourceId: nodeId, targetId: c.id, type: edgeType },
                           });
                           reload();
