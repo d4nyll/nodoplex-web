@@ -142,7 +142,8 @@ export function LinkNodeDialog({ open, onOpenChange, sourceNode, onLinked }: Lin
                     setSelectedTarget(null);
                     setSearch('');
                   }
-                  setResults([]);
+                  // The search effect fetches again only when the type filter changes
+                  if ((type === 'DEPENDS_ON') !== isDependency) setResults([]);
                 }}
               >
                 <option value="BREAKS_DOWN_TO">BREAKS_DOWN_TO</option>
