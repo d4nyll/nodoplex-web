@@ -3,10 +3,12 @@ import {
   DndContext,
   DragOverlay,
   closestCorners,
+  pointerWithin,
   KeyboardSensor,
   PointerSensor,
   useSensor,
   useSensors,
+  type CollisionDetection,
   type DragEndEvent,
   type DragStartEvent,
 } from '@dnd-kit/core';
@@ -24,6 +26,16 @@ import { KanbanCard } from './KanbanCard';
 import styles from './KanbanBoard.module.css';
 
 type Task = components['schemas']['Task'];
+
+// Drop on whatever is under the pointer. closestCorners on its own compares
+// the corners of the dragged card with the corners of each column and card,
+// so an empty column, which is much taller than a card, loses to a card in
+// the next column or to the dragged card's own slot. The keyboard sensor has
+// no pointer, so it keeps using closestCorners.
+const collisionDetection: CollisionDetection = (args) => {
+  const underPointer = pointerWithin(args);
+  return underPointer.length > 0 ? underPointer : closestCorners(args);
+};
 
 interface KanbanBoardProps {
   onSelectTask: (task: Task) => void;
@@ -166,7 +178,7 @@ export function KanbanBoard({ onSelectTask, refreshKey }: KanbanBoardProps) {
       ) : (
         <DndContext
           sensors={sensors}
-          collisionDetection={closestCorners}
+          collisionDetection={collisionDetection}
           onDragStart={handleDragStart}
           onDragEnd={handleDragEnd}
         >
