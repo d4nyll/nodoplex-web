@@ -9,7 +9,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
-                /** @description Opaque identifier of the namespace the request operates in: 1 to 256 characters of valid UTF-8, with no control characters, and not `.` or `..`. Nodoplex attaches no meaning to the value. */
+                /** @description Identifier of the namespace the request operates in: 1 to 256 ASCII letters, digits, hyphens, underscores, colons and periods, with no period at the start or end. Nodoplex attaches no meaning to the value. */
                 namespace: components["parameters"]["Namespace"];
             };
             cookie?: never;
@@ -30,7 +30,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
-                /** @description Opaque identifier of the namespace the request operates in: 1 to 256 characters of valid UTF-8, with no control characters, and not `.` or `..`. Nodoplex attaches no meaning to the value. */
+                /** @description Identifier of the namespace the request operates in: 1 to 256 ASCII letters, digits, hyphens, underscores, colons and periods, with no period at the start or end. Nodoplex attaches no meaning to the value. */
                 namespace: components["parameters"]["Namespace"];
                 id: components["parameters"]["NodeId"];
             };
@@ -53,7 +53,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
-                /** @description Opaque identifier of the namespace the request operates in: 1 to 256 characters of valid UTF-8, with no control characters, and not `.` or `..`. Nodoplex attaches no meaning to the value. */
+                /** @description Identifier of the namespace the request operates in: 1 to 256 ASCII letters, digits, hyphens, underscores, colons and periods, with no period at the start or end. Nodoplex attaches no meaning to the value. */
                 namespace: components["parameters"]["Namespace"];
             };
             cookie?: never;
@@ -77,7 +77,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
-                /** @description Opaque identifier of the namespace the request operates in: 1 to 256 characters of valid UTF-8, with no control characters, and not `.` or `..`. Nodoplex attaches no meaning to the value. */
+                /** @description Identifier of the namespace the request operates in: 1 to 256 ASCII letters, digits, hyphens, underscores, colons and periods, with no period at the start or end. Nodoplex attaches no meaning to the value. */
                 namespace: components["parameters"]["Namespace"];
                 id: components["parameters"]["NodeId"];
             };
@@ -101,7 +101,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
-                /** @description Opaque identifier of the namespace the request operates in: 1 to 256 characters of valid UTF-8, with no control characters, and not `.` or `..`. Nodoplex attaches no meaning to the value. */
+                /** @description Identifier of the namespace the request operates in: 1 to 256 ASCII letters, digits, hyphens, underscores, colons and periods, with no period at the start or end. Nodoplex attaches no meaning to the value. */
                 namespace: components["parameters"]["Namespace"];
                 id: components["parameters"]["NodeId"];
             };
@@ -125,7 +125,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
-                /** @description Opaque identifier of the namespace the request operates in: 1 to 256 characters of valid UTF-8, with no control characters, and not `.` or `..`. Nodoplex attaches no meaning to the value. */
+                /** @description Identifier of the namespace the request operates in: 1 to 256 ASCII letters, digits, hyphens, underscores, colons and periods, with no period at the start or end. Nodoplex attaches no meaning to the value. */
                 namespace: components["parameters"]["Namespace"];
                 id: components["parameters"]["NodeId"];
             };
@@ -149,7 +149,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
-                /** @description Opaque identifier of the namespace the request operates in: 1 to 256 characters of valid UTF-8, with no control characters, and not `.` or `..`. Nodoplex attaches no meaning to the value. */
+                /** @description Identifier of the namespace the request operates in: 1 to 256 ASCII letters, digits, hyphens, underscores, colons and periods, with no period at the start or end. Nodoplex attaches no meaning to the value. */
                 namespace: components["parameters"]["Namespace"];
                 id: components["parameters"]["NodeId"];
             };
@@ -173,7 +173,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
-                /** @description Opaque identifier of the namespace the request operates in: 1 to 256 characters of valid UTF-8, with no control characters, and not `.` or `..`. Nodoplex attaches no meaning to the value. */
+                /** @description Identifier of the namespace the request operates in: 1 to 256 ASCII letters, digits, hyphens, underscores, colons and periods, with no period at the start or end. Nodoplex attaches no meaning to the value. */
                 namespace: components["parameters"]["Namespace"];
                 id: components["parameters"]["NodeId"];
             };
@@ -197,7 +197,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
-                /** @description Opaque identifier of the namespace the request operates in: 1 to 256 characters of valid UTF-8, with no control characters, and not `.` or `..`. Nodoplex attaches no meaning to the value. */
+                /** @description Identifier of the namespace the request operates in: 1 to 256 ASCII letters, digits, hyphens, underscores, colons and periods, with no period at the start or end. Nodoplex attaches no meaning to the value. */
                 namespace: components["parameters"]["Namespace"];
                 id: components["parameters"]["NodeId"];
             };
@@ -221,7 +221,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
-                /** @description Opaque identifier of the namespace the request operates in: 1 to 256 characters of valid UTF-8, with no control characters, and not `.` or `..`. Nodoplex attaches no meaning to the value. */
+                /** @description Identifier of the namespace the request operates in: 1 to 256 ASCII letters, digits, hyphens, underscores, colons and periods, with no period at the start or end. Nodoplex attaches no meaning to the value. */
                 namespace: components["parameters"]["Namespace"];
             };
             cookie?: never;
@@ -244,7 +244,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
-                /** @description Opaque identifier of the namespace the request operates in: 1 to 256 characters of valid UTF-8, with no control characters, and not `.` or `..`. Nodoplex attaches no meaning to the value. */
+                /** @description Identifier of the namespace the request operates in: 1 to 256 ASCII letters, digits, hyphens, underscores, colons and periods, with no period at the start or end. Nodoplex attaches no meaning to the value. */
                 namespace: components["parameters"]["Namespace"];
             };
             cookie?: never;
@@ -531,7 +531,7 @@ export interface components {
         };
     };
     parameters: {
-        /** @description Opaque identifier of the namespace the request operates in: 1 to 256 characters of valid UTF-8, with no control characters, and not `.` or `..`. Nodoplex attaches no meaning to the value. */
+        /** @description Identifier of the namespace the request operates in: 1 to 256 ASCII letters, digits, hyphens, underscores, colons and periods, with no period at the start or end. Nodoplex attaches no meaning to the value. */
         Namespace: string;
         NodeId: string;
     };
@@ -554,7 +554,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description Opaque identifier of the namespace the request operates in: 1 to 256 characters of valid UTF-8, with no control characters, and not `.` or `..`. Nodoplex attaches no meaning to the value. */
+                /** @description Identifier of the namespace the request operates in: 1 to 256 ASCII letters, digits, hyphens, underscores, colons and periods, with no period at the start or end. Nodoplex attaches no meaning to the value. */
                 namespace: components["parameters"]["Namespace"];
             };
             cookie?: never;
@@ -578,7 +578,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Opaque identifier of the namespace the request operates in: 1 to 256 characters of valid UTF-8, with no control characters, and not `.` or `..`. Nodoplex attaches no meaning to the value. */
+                /** @description Identifier of the namespace the request operates in: 1 to 256 ASCII letters, digits, hyphens, underscores, colons and periods, with no period at the start or end. Nodoplex attaches no meaning to the value. */
                 namespace: components["parameters"]["Namespace"];
             };
             cookie?: never;
@@ -606,7 +606,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Opaque identifier of the namespace the request operates in: 1 to 256 characters of valid UTF-8, with no control characters, and not `.` or `..`. Nodoplex attaches no meaning to the value. */
+                /** @description Identifier of the namespace the request operates in: 1 to 256 ASCII letters, digits, hyphens, underscores, colons and periods, with no period at the start or end. Nodoplex attaches no meaning to the value. */
                 namespace: components["parameters"]["Namespace"];
                 id: components["parameters"]["NodeId"];
             };
@@ -632,7 +632,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Opaque identifier of the namespace the request operates in: 1 to 256 characters of valid UTF-8, with no control characters, and not `.` or `..`. Nodoplex attaches no meaning to the value. */
+                /** @description Identifier of the namespace the request operates in: 1 to 256 ASCII letters, digits, hyphens, underscores, colons and periods, with no period at the start or end. Nodoplex attaches no meaning to the value. */
                 namespace: components["parameters"]["Namespace"];
                 id: components["parameters"]["NodeId"];
             };
@@ -656,7 +656,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Opaque identifier of the namespace the request operates in: 1 to 256 characters of valid UTF-8, with no control characters, and not `.` or `..`. Nodoplex attaches no meaning to the value. */
+                /** @description Identifier of the namespace the request operates in: 1 to 256 ASCII letters, digits, hyphens, underscores, colons and periods, with no period at the start or end. Nodoplex attaches no meaning to the value. */
                 namespace: components["parameters"]["Namespace"];
                 id: components["parameters"]["NodeId"];
             };
@@ -686,7 +686,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Opaque identifier of the namespace the request operates in: 1 to 256 characters of valid UTF-8, with no control characters, and not `.` or `..`. Nodoplex attaches no meaning to the value. */
+                /** @description Identifier of the namespace the request operates in: 1 to 256 ASCII letters, digits, hyphens, underscores, colons and periods, with no period at the start or end. Nodoplex attaches no meaning to the value. */
                 namespace: components["parameters"]["Namespace"];
             };
             cookie?: never;
@@ -724,7 +724,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Opaque identifier of the namespace the request operates in: 1 to 256 characters of valid UTF-8, with no control characters, and not `.` or `..`. Nodoplex attaches no meaning to the value. */
+                /** @description Identifier of the namespace the request operates in: 1 to 256 ASCII letters, digits, hyphens, underscores, colons and periods, with no period at the start or end. Nodoplex attaches no meaning to the value. */
                 namespace: components["parameters"]["Namespace"];
             };
             cookie?: never;
@@ -751,7 +751,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Opaque identifier of the namespace the request operates in: 1 to 256 characters of valid UTF-8, with no control characters, and not `.` or `..`. Nodoplex attaches no meaning to the value. */
+                /** @description Identifier of the namespace the request operates in: 1 to 256 ASCII letters, digits, hyphens, underscores, colons and periods, with no period at the start or end. Nodoplex attaches no meaning to the value. */
                 namespace: components["parameters"]["Namespace"];
                 id: components["parameters"]["NodeId"];
             };
@@ -777,7 +777,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Opaque identifier of the namespace the request operates in: 1 to 256 characters of valid UTF-8, with no control characters, and not `.` or `..`. Nodoplex attaches no meaning to the value. */
+                /** @description Identifier of the namespace the request operates in: 1 to 256 ASCII letters, digits, hyphens, underscores, colons and periods, with no period at the start or end. Nodoplex attaches no meaning to the value. */
                 namespace: components["parameters"]["Namespace"];
                 id: components["parameters"]["NodeId"];
             };
@@ -803,7 +803,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Opaque identifier of the namespace the request operates in: 1 to 256 characters of valid UTF-8, with no control characters, and not `.` or `..`. Nodoplex attaches no meaning to the value. */
+                /** @description Identifier of the namespace the request operates in: 1 to 256 ASCII letters, digits, hyphens, underscores, colons and periods, with no period at the start or end. Nodoplex attaches no meaning to the value. */
                 namespace: components["parameters"]["Namespace"];
                 id: components["parameters"]["NodeId"];
             };
@@ -829,7 +829,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Opaque identifier of the namespace the request operates in: 1 to 256 characters of valid UTF-8, with no control characters, and not `.` or `..`. Nodoplex attaches no meaning to the value. */
+                /** @description Identifier of the namespace the request operates in: 1 to 256 ASCII letters, digits, hyphens, underscores, colons and periods, with no period at the start or end. Nodoplex attaches no meaning to the value. */
                 namespace: components["parameters"]["Namespace"];
                 id: components["parameters"]["NodeId"];
             };
@@ -855,7 +855,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Opaque identifier of the namespace the request operates in: 1 to 256 characters of valid UTF-8, with no control characters, and not `.` or `..`. Nodoplex attaches no meaning to the value. */
+                /** @description Identifier of the namespace the request operates in: 1 to 256 ASCII letters, digits, hyphens, underscores, colons and periods, with no period at the start or end. Nodoplex attaches no meaning to the value. */
                 namespace: components["parameters"]["Namespace"];
                 id: components["parameters"]["NodeId"];
             };
@@ -881,7 +881,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Opaque identifier of the namespace the request operates in: 1 to 256 characters of valid UTF-8, with no control characters, and not `.` or `..`. Nodoplex attaches no meaning to the value. */
+                /** @description Identifier of the namespace the request operates in: 1 to 256 ASCII letters, digits, hyphens, underscores, colons and periods, with no period at the start or end. Nodoplex attaches no meaning to the value. */
                 namespace: components["parameters"]["Namespace"];
                 id: components["parameters"]["NodeId"];
             };
@@ -910,7 +910,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description Opaque identifier of the namespace the request operates in: 1 to 256 characters of valid UTF-8, with no control characters, and not `.` or `..`. Nodoplex attaches no meaning to the value. */
+                /** @description Identifier of the namespace the request operates in: 1 to 256 ASCII letters, digits, hyphens, underscores, colons and periods, with no period at the start or end. Nodoplex attaches no meaning to the value. */
                 namespace: components["parameters"]["Namespace"];
             };
             cookie?: never;
@@ -940,7 +940,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description Opaque identifier of the namespace the request operates in: 1 to 256 characters of valid UTF-8, with no control characters, and not `.` or `..`. Nodoplex attaches no meaning to the value. */
+                /** @description Identifier of the namespace the request operates in: 1 to 256 ASCII letters, digits, hyphens, underscores, colons and periods, with no period at the start or end. Nodoplex attaches no meaning to the value. */
                 namespace: components["parameters"]["Namespace"];
             };
             cookie?: never;

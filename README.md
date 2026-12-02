@@ -5,7 +5,7 @@
 The app reads these Vite environment variables when it starts or builds, from the shell or from an `.env.local` file:
 
 - `VITE_API_URL`: the base URL of the Nodoplex API. Defaults to `http://localhost:8080`.
-- `VITE_NODOPLEX_NAMESPACE`: the Nodoplex namespace that every API request and the activity stream use. Defaults to `default`. The app percent-encodes the value in URLs, and it shows no nodes from other namespaces.
+- `VITE_NODOPLEX_NAMESPACE`: the Nodoplex namespace that every API request and the activity stream use. Defaults to `default`. The value may contain only ASCII letters, digits, `-`, `_`, `:` and `.`, and can't start or end with `.`; the API rejects any other namespace with 400. The app shows no nodes from other namespaces.
 
 For example, `VITE_NODOPLEX_NAMESPACE=acme npm run dev` runs the app against the `acme` namespace.
 
