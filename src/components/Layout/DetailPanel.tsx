@@ -24,6 +24,48 @@ interface DetailPanelProps {
   onNavigate: (node: Node) => void;
 }
 
+interface DependencyListProps {
+  title: string;
+  nodes: Node[];
+  emptyText: string;
+  onNavigate: (node: Node) => void;
+  onRemove: (node: Node) => void;
+}
+
+function DependencyList({ title, nodes, emptyText, onNavigate, onRemove }: DependencyListProps) {
+  return (
+    <div style={{ marginBottom: 'var(--space-3)' }}>
+      <div style={{ fontSize: 'var(--font-xs)', fontWeight: 600, color: 'var(--text-muted)', marginBottom: 'var(--space-1)', textTransform: 'uppercase' }}>
+        {title}
+      </div>
+      <div className={styles.relList}>
+        {nodes.length === 0 ? (
+          <span className={styles.emptyRel}>{emptyText}</span>
+        ) : (
+          nodes.map((n) => (
+            <div key={n.id} className={styles.relItem}>
+              <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }} onClick={() => onNavigate(n)}>
+                <TypeBadge type={n.type} />
+                <span>{getNodeTitle(n)}</span>
+              </div>
+              <button
+                className={`${styles.iconBtn} ${styles.danger}`}
+                title="Remove dependency"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onRemove(n);
+                }}
+              >
+                <Unlink size={12} />
+              </button>
+            </div>
+          ))
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function DetailPanel({ nodeId, onClose, onDeleted, onUpdated, onNavigate }: DetailPanelProps) {
   const [data, setData] = useState<NodeWithRelationships | null>(null);
   const [loading, setLoading] = useState(true);
@@ -33,6 +75,8 @@ export function DetailPanel({ nodeId, onClose, onDeleted, onUpdated, onNavigate 
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const [lineage, setLineage] = useState<Node[]>([]);
+  const [dependencies, setDependencies] = useState<Node[]>([]);
+  const [dependents, setDependents] = useState<Node[]>([]);
   const [linkDialogOpen, setLinkDialogOpen] = useState(false);
   const [reloadCount, setReloadCount] = useState(0);
   const reload = () => setReloadCount((c) => c + 1);
@@ -71,11 +115,16 @@ export function DetailPanel({ nodeId, onClose, onDeleted, onUpdated, onNavigate 
   useEffect(() => {
     const fetchNode = async () => {
       try {
-        const [nodeRes, lineageRes] = await Promise.all([
-          api.GET('/namespaces/{namespace}/nodes/{id}', { params: { path: { namespace: NAMESPACE, id: nodeId } } }),
-          api.GET('/namespaces/{namespace}/nodes/{id}/lineage', { params: { path: { namespace: NAMESPACE, id: nodeId } } }),
+        const path = { namespace: NAMESPACE, id: nodeId };
+        const [nodeRes, lineageRes, dependenciesRes, dependentsRes] = await Promise.all([
+          api.GET('/namespaces/{namespace}/nodes/{id}', { params: { path } }),
+          api.GET('/namespaces/{namespace}/nodes/{id}/lineage', { params: { path } }),
+          api.GET('/namespaces/{namespace}/nodes/{id}/dependencies', { params: { path } }),
+          api.GET('/namespaces/{namespace}/nodes/{id}/dependents', { params: { path } }),
         ]);
         if (lineageRes.data) setLineage(lineageRes.data.nodes);
+        if (dependenciesRes.data) setDependencies(dependenciesRes.data.nodes);
+        if (dependentsRes.data) setDependents(dependentsRes.data.nodes);
         const result = nodeRes.data;
         if (result) {
           setData(result);
@@ -150,6 +199,20 @@ export function DetailPanel({ nodeId, onClose, onDeleted, onUpdated, onNavigate 
     } finally {
       setSaving(false);
     }
+  };
+
+  // Edges emit no SSE event, so refetch after removing one
+  const removeDependency = async (sourceId: string, targetId: string) => {
+    const { error: apiError } = await api.DELETE('/namespaces/{namespace}/edges', {
+      params: { path: { namespace: NAMESPACE } },
+      body: { sourceId, targetId, type: 'DEPENDS_ON' },
+    });
+    if (apiError) {
+      setError(apiError.message);
+      return;
+    }
+    reload();
+    onUpdated();
   };
 
   const handleDelete = async () => {
@@ -508,6 +571,25 @@ export function DetailPanel({ nodeId, onClose, onDeleted, onUpdated, onNavigate 
                 )}
               </div>
             </div>
+          </div>
+
+          {/* Dependencies */}
+          <div className={styles.section}>
+            <div className={styles.sectionTitle}>Dependencies</div>
+            <DependencyList
+              title="Depends on"
+              nodes={dependencies}
+              emptyText="No dependencies"
+              onNavigate={onNavigate}
+              onRemove={(n) => removeDependency(nodeId, n.id)}
+            />
+            <DependencyList
+              title="Dependents"
+              nodes={dependents}
+              emptyText="No dependents"
+              onNavigate={onNavigate}
+              onRemove={(n) => removeDependency(n.id, nodeId)}
+            />
           </div>
         </div>
 

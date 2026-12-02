@@ -28,19 +28,25 @@ export function LinkNodeDialog({ open, onOpenChange, sourceNode, onLinked }: Lin
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
+  // A node can only depend on nodes of its own type
+  const isDependency = edgeType === 'DEPENDS_ON';
+
   // Search
   useEffect(() => {
     if (!search) return;
     const timer = setTimeout(async () => {
       const { data } = await api.GET('/namespaces/{namespace}/nodes', {
-        params: { path: { namespace: NAMESPACE }, query: { search, limit: 10 } },
+        params: {
+          path: { namespace: NAMESPACE },
+          query: { search, limit: 10, type: isDependency ? sourceNode.type : undefined },
+        },
       });
       if (data) {
         setResults(data.nodes.filter((n) => n.id !== sourceNode.id));
       }
     }, 300);
     return () => clearTimeout(timer);
-  }, [search, sourceNode.id]);
+  }, [search, sourceNode.id, sourceNode.type, isDependency]);
 
   const handleSubmit = async () => {
     if (!selectedTarget) return;
@@ -51,11 +57,14 @@ export function LinkNodeDialog({ open, onOpenChange, sourceNode, onLinked }: Lin
       const sourceId = direction === 'child' ? sourceNode.id : selectedTarget.id;
       const targetId = direction === 'child' ? selectedTarget.id : sourceNode.id;
 
-      const { error: apiError } = await api.POST('/namespaces/{namespace}/edges', {
+      const { error: apiError, response } = await api.POST('/namespaces/{namespace}/edges', {
         params: { path: { namespace: NAMESPACE } },
         body: { sourceId, targetId, type: edgeType },
       });
-      if (apiError) throw new Error(apiError.message);
+      if (response.status === 409) {
+        throw new Error("Can't add this dependency because it would create a dependency cycle.");
+      }
+      if (apiError) throw new Error(`Can't create this link: ${apiError.message}`);
 
       onOpenChange(false);
       onLinked();
@@ -106,8 +115,17 @@ export function LinkNodeDialog({ open, onOpenChange, sourceNode, onLinked }: Lin
                 value={direction}
                 onChange={(e) => setDirection(e.target.value as 'child' | 'parent')}
               >
-                <option value="child">Add as child (this node → target)</option>
-                <option value="parent">Add as parent (target → this node)</option>
+                {isDependency ? (
+                  <>
+                    <option value="child">This node depends on target</option>
+                    <option value="parent">Target depends on this node</option>
+                  </>
+                ) : (
+                  <>
+                    <option value="child">Add as child (this node → target)</option>
+                    <option value="parent">Add as parent (target → this node)</option>
+                  </>
+                )}
               </select>
             </div>
 
@@ -116,10 +134,20 @@ export function LinkNodeDialog({ open, onOpenChange, sourceNode, onLinked }: Lin
               <select
                 className={styles.select}
                 value={edgeType}
-                onChange={(e) => setEdgeType(e.target.value as EdgeType)}
+                onChange={(e) => {
+                  const type = e.target.value as EdgeType;
+                  setEdgeType(type);
+                  // Drop a target of another type when switching to DEPENDS_ON
+                  if (type === 'DEPENDS_ON' && selectedTarget && selectedTarget.type !== sourceNode.type) {
+                    setSelectedTarget(null);
+                    setSearch('');
+                  }
+                  setResults([]);
+                }}
               >
                 <option value="BREAKS_DOWN_TO">BREAKS_DOWN_TO</option>
                 <option value="IMPLEMENTED_BY">IMPLEMENTED_BY</option>
+                <option value="DEPENDS_ON">DEPENDS_ON</option>
               </select>
             </div>
 
