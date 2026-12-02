@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useEffectEvent } from 'react';
+import { useState, useEffect, useCallback, useEffectEvent, useMemo } from 'react';
 import {
   ReactFlow,
   MiniMap,
@@ -171,6 +171,8 @@ export function GraphView({ onSelectNode, selectedNodeId, refreshKey }: GraphVie
   );
   const [truncated, setTruncated] = useState(false);
   const [reloadCount, setReloadCount] = useState(0);
+  // The last loaded graph, so a filter change redraws without a request
+  const [graphData, setGraphData] = useState<GraphData | null>(null);
 
   // Search for focal node
   useEffect(() => {
@@ -195,7 +197,7 @@ export function GraphView({ onSelectNode, selectedNodeId, refreshKey }: GraphVie
         id: node.id,
         type: 'custom',
         position: { x: 0, y: 0 },
-        data: { node, selected: node.id === selectedNodeId } as CustomNodeData,
+        data: { node } as CustomNodeData,
       }));
 
       const rfE: RFEdge[] = edges
@@ -212,13 +214,27 @@ export function GraphView({ onSelectNode, selectedNodeId, refreshKey }: GraphVie
       setRfNodes(layouted);
       setRfEdges(layoutedEdges);
     },
-    [typeFilter, selectedNodeId, setRfNodes, setRfEdges],
+    [typeFilter, setRfNodes, setRfEdges],
   );
 
   const showGraph = useEffectEvent((graph: GraphData) => {
     if (graph.truncated) setTruncated(true);
-    buildGraph(graph.nodes, graph.edges);
+    setGraphData(graph);
   });
+
+  // Lay out the loaded graph again when it or the type filter changes
+  useEffect(() => {
+    if (graphData) buildGraph(graphData.nodes, graphData.edges);
+  }, [graphData, buildGraph]);
+
+  // Highlight the selected node without a new layout, so dragged positions stay
+  const displayedNodes = useMemo(
+    () =>
+      rfNodes.map((n) =>
+        n.id === selectedNodeId ? { ...n, data: { ...n.data, selected: true } } : n,
+      ),
+    [rfNodes, selectedNodeId],
+  );
 
   // Show loading whenever a fetch starts; the fetch effect clears it
   const fetchKey = JSON.stringify([scopeMode, focalNodeId, refreshKey, reloadCount]);
@@ -252,8 +268,6 @@ export function GraphView({ onSelectNode, selectedNodeId, refreshKey }: GraphVie
     (_event, rfNode) => {
       const nodeData = rfNode.data as CustomNodeData;
       onSelectNode(nodeData.node);
-      // Refetch so the graph redraws with the new highlight
-      setReloadCount((c) => c + 1);
     },
     [onSelectNode],
   );
@@ -287,8 +301,6 @@ export function GraphView({ onSelectNode, selectedNodeId, refreshKey }: GraphVie
 
   const toggleTypeFilter = (type: NodeType) => {
     setTypeFilter((prev) => ({ ...prev, [type]: !prev[type] }));
-    // Refetch so the graph redraws with the new filter
-    setReloadCount((c) => c + 1);
   };
 
   // Memoize minimap node color
@@ -430,7 +442,7 @@ export function GraphView({ onSelectNode, selectedNodeId, refreshKey }: GraphVie
           </div>
         ) : (
           <ReactFlow
-            nodes={rfNodes}
+            nodes={displayedNodes}
             edges={rfEdges}
             onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChange}
