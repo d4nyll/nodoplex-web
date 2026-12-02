@@ -248,13 +248,12 @@ export function GraphView({ onSelectNode, selectedNodeId, refreshKey }: GraphVie
       .finally(() => setLoading(false));
   }, [scopeMode, focalNodeId, refreshKey, reloadCount]);
 
-  // Rebuild graph when type filter changes (re-layout from current data)
-  // This is handled by buildGraph being in the dependency chain
-
   const handleNodeClick: NodeMouseHandler = useCallback(
     (_event, rfNode) => {
       const nodeData = rfNode.data as CustomNodeData;
       onSelectNode(nodeData.node);
+      // Refetch so the graph redraws with the new highlight
+      setReloadCount((c) => c + 1);
     },
     [onSelectNode],
   );
@@ -288,6 +287,8 @@ export function GraphView({ onSelectNode, selectedNodeId, refreshKey }: GraphVie
 
   const toggleTypeFilter = (type: NodeType) => {
     setTypeFilter((prev) => ({ ...prev, [type]: !prev[type] }));
+    // Refetch so the graph redraws with the new filter
+    setReloadCount((c) => c + 1);
   };
 
   // Memoize minimap node color
