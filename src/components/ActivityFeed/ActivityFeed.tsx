@@ -18,7 +18,7 @@ function formatTime(ts: string): string {
 
 export function ActivityFeed() {
   // SSE
-  const [sseEnabled, setSSEEnabled] = useState(false);
+  const [sseEnabled, setSSEEnabled] = useState(true);
   const [sseTypeFilters, setSSETypeFilters] = useState<NodeType[]>([]);
   const { status, events, clearEvents } = useSSE({
     typeFilters: sseTypeFilters,
