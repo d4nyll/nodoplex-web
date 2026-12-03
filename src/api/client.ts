@@ -1,10 +1,10 @@
 import createClient from 'openapi-fetch';
 import type { paths, components } from './schema';
 
-const API_BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:8080';
+const API_BASE = import.meta.env.NODOPLEX_API_URL ?? 'http://localhost:8080';
 
 // Namespace every request operates in. Unset or empty means `default`.
-export const NAMESPACE: string = import.meta.env.VITE_NODOPLEX_NAMESPACE || 'default';
+export const NAMESPACE: string = import.meta.env.NODOPLEX_NAMESPACE || 'default';
 
 export const api = createClient<paths>({ baseUrl: API_BASE });
 

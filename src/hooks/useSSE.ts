@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { NAMESPACE, type NodeType } from '../api/client';
 
-const API_BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:8080';
+const API_BASE = import.meta.env.NODOPLEX_API_URL ?? 'http://localhost:8080';
 
 export type SSEStatus = 'disconnected' | 'connecting' | 'connected' | 'error';
 
