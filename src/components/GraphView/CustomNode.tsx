@@ -23,7 +23,7 @@ function CustomNodeComponent({ data }: NodeProps & { data: CustomNodeData }) {
           {node.type === 'task' && <StatusBadge status={node.status} />}
         </div>
         <div className={styles.title} title={title}>{title}</div>
-        {node.type !== 'gitref' && node.description && (
+        {node.type !== 'output' && node.description && (
           <div className={styles.subtitle} title={node.description}>
             {node.description}
           </div>

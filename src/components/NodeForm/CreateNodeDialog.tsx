@@ -28,12 +28,9 @@ interface NodeFormData {
   acceptanceCriteria: string;
   // Task
   status: TaskStatus;
-  // GitRef
-  repo: string;
-  refType: 'commit' | 'branch';
-  ref: string;
-  url: string;
-  message: string;
+  // Output
+  outputType: string;
+  payload: string; // JSON text
 }
 
 function emptyForm(type: NodeType): NodeFormData {
@@ -45,12 +42,23 @@ function emptyForm(type: NodeType): NodeFormData {
     priority: '',
     acceptanceCriteria: '',
     status: 'backlog',
-    repo: '',
-    refType: 'branch',
-    ref: '',
-    url: '',
-    message: '',
+    outputType: '',
+    payload: '',
   };
+}
+
+// Returns the payload object, undefined for an empty field, or null when the
+// text isn't a JSON object.
+function parsePayload(text: string): Record<string, unknown> | undefined | null {
+  if (text.trim() === '') return undefined;
+  try {
+    const value: unknown = JSON.parse(text);
+    return value !== null && typeof value === 'object' && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 function formToRequest(form: NodeFormData): CreateNodeRequest {
@@ -80,21 +88,19 @@ function formToRequest(form: NodeFormData): CreateNodeRequest {
         description: form.description || undefined,
         status: form.status,
       };
-    case 'gitref':
+    case 'output':
       return {
-        type: 'gitref',
-        repo: form.repo,
-        refType: form.refType,
-        ref: form.ref,
-        url: form.url || undefined,
-        message: form.message || undefined,
+        type: 'output',
+        outputType: form.outputType,
+        description: form.description || undefined,
+        payload: parsePayload(form.payload) ?? undefined,
       };
   }
 }
 
 function isFormValid(form: NodeFormData): boolean {
-  if (form.type === 'gitref') {
-    return form.repo.trim() !== '' && form.ref.trim() !== '';
+  if (form.type === 'output') {
+    return form.outputType.trim() !== '' && parsePayload(form.payload) !== null;
   }
   return form.title.trim() !== '';
 }
@@ -249,7 +255,7 @@ export function CreateNodeDialog({ open, onOpenChange, onCreated }: CreateNodeDi
                             ))}
                           </select>
                         </div>
-                        {form.type !== 'gitref' && (
+                        {form.type !== 'output' && (
                           <div className={styles.formGroup} style={{ flex: 2 }}>
                             <label className={styles.label}>Title</label>
                             <input
@@ -271,17 +277,27 @@ export function CreateNodeDialog({ open, onOpenChange, onCreated }: CreateNodeDi
                         )}
                       </div>
 
-                      {form.type !== 'gitref' && (
+                      {form.type === 'output' && (
                         <div className={styles.formGroup} style={{ marginBottom: 'var(--space-3)' }}>
-                          <label className={styles.label}>Description</label>
-                          <textarea
-                            className={styles.textarea}
-                            value={form.description}
-                            onChange={(e) => updateForm(i, { description: e.target.value })}
-                            placeholder="Optional description"
+                          <label className={styles.label}>Output Type</label>
+                          <input
+                            className={styles.input}
+                            value={form.outputType}
+                            onChange={(e) => updateForm(i, { outputType: e.target.value })}
+                            placeholder="e.g. git"
                           />
                         </div>
                       )}
+
+                      <div className={styles.formGroup} style={{ marginBottom: 'var(--space-3)' }}>
+                        <label className={styles.label}>Description</label>
+                        <textarea
+                          className={styles.textarea}
+                          value={form.description}
+                          onChange={(e) => updateForm(i, { description: e.target.value })}
+                          placeholder="Optional description"
+                        />
+                      </div>
 
                       {/* Type-specific fields */}
                       {form.type === 'goal' && (
@@ -336,62 +352,21 @@ export function CreateNodeDialog({ open, onOpenChange, onCreated }: CreateNodeDi
                         </div>
                       )}
 
-                      {form.type === 'gitref' && (
-                        <>
-                          <div className={styles.formRow}>
-                            <div className={styles.formGroup}>
-                              <label className={styles.label}>Repository</label>
-                              <input
-                                className={styles.input}
-                                value={form.repo}
-                                onChange={(e) => updateForm(i, { repo: e.target.value })}
-                                placeholder="e.g. d4nyll/nodoplex"
-                              />
-                            </div>
-                            <div className={styles.formGroup}>
-                              <label className={styles.label}>Ref Type</label>
-                              <select
-                                className={styles.select}
-                                value={form.refType}
-                                onChange={(e) => updateForm(i, { refType: e.target.value as 'commit' | 'branch' })}
-                              >
-                                <option value="branch">Branch</option>
-                                <option value="commit">Commit</option>
-                              </select>
-                            </div>
-                          </div>
-                          <div className={styles.formRow}>
-                            <div className={styles.formGroup}>
-                              <label className={styles.label}>Ref</label>
-                              <input
-                                className={styles.input}
-                                value={form.ref}
-                                onChange={(e) => updateForm(i, { ref: e.target.value })}
-                                placeholder="Branch name or commit SHA"
-                              />
-                            </div>
-                          </div>
-                          <div className={styles.formRow}>
-                            <div className={styles.formGroup}>
-                              <label className={styles.label}>URL</label>
-                              <input
-                                className={styles.input}
-                                value={form.url}
-                                onChange={(e) => updateForm(i, { url: e.target.value })}
-                                placeholder="https://github.com/..."
-                              />
-                            </div>
-                          </div>
-                          <div className={styles.formGroup}>
-                            <label className={styles.label}>Message</label>
-                            <textarea
-                              className={styles.textarea}
-                              value={form.message}
-                              onChange={(e) => updateForm(i, { message: e.target.value })}
-                              placeholder="Commit message or description"
-                            />
-                          </div>
-                        </>
+                      {form.type === 'output' && (
+                        <div className={styles.formGroup}>
+                          <label className={styles.label}>Payload (optional JSON object)</label>
+                          <textarea
+                            className={`${styles.textarea} mono`}
+                            value={form.payload}
+                            onChange={(e) => updateForm(i, { payload: e.target.value })}
+                            placeholder={'{"repository": "https://github.com/d4nyll/nodoplex.git", "baseRef": "main", "currentRef": "feat/x"}'}
+                          />
+                          {parsePayload(form.payload) === null && (
+                            <span className={styles.label} style={{ color: 'var(--color-status-blocked)' }}>
+                              Payload must be a JSON object
+                            </span>
+                          )}
+                        </div>
                       )}
                     </div>
                   </div>

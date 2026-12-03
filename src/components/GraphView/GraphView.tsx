@@ -312,7 +312,7 @@ export function GraphView({ onSelectNode, selectedNodeId, refreshKey }: GraphVie
       feature: '#0D9488',
       requirement: '#D97706',
       task: '#16A34A',
-      gitref: '#6B7280',
+      output: '#6B7280',
     };
     return colors[n.type] ?? '#6B7280';
   }, []);

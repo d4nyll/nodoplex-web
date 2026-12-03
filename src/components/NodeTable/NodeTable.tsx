@@ -255,7 +255,7 @@ export function NodeTable({ onSelectNode, refreshKey }: NodeTableProps) {
                   <td><TypeBadge type={node.type} /></td>
                   <td className={styles.titleCell}>{getNodeTitle(node)}</td>
                   <td className={styles.descCell}>
-                    {node.type !== 'gitref' ? (node.description ?? '—') : (node.message ?? '—')}
+                    {node.description ?? '—'}
                   </td>
                   <td>
                     {node.type === 'task' ? <StatusBadge status={node.status} /> : '—'}

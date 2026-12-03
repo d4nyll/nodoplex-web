@@ -89,11 +89,8 @@ export function DetailPanel({ nodeId, onClose, onDeleted, onUpdated, onNavigate 
   const [editStatus, setEditStatus] = useState('');
   // Goal fields
   const [editTargetDate, setEditTargetDate] = useState('');
-  // GitRef fields
-  const [editRepo, setEditRepo] = useState('');
-  const [editRef, setEditRef] = useState('');
-  const [editUrl, setEditUrl] = useState('');
-  const [editMessage, setEditMessage] = useState('');
+  // Output fields
+  const [editOutputType, setEditOutputType] = useState('');
 
   // Leave edit and delete-confirm mode when switching nodes
   const [prevNodeId, setPrevNodeId] = useState(nodeId);
@@ -130,20 +127,13 @@ export function DetailPanel({ nodeId, onClose, onDeleted, onUpdated, onNavigate 
           setData(result);
           // Initialize edit state
           const n = result.node;
-          if (n.type !== 'gitref') {
-            setEditTitle(n.title);
-            setEditDescription(n.description ?? '');
-          }
+          if (n.type !== 'output') setEditTitle(n.title);
+          setEditDescription(n.description ?? '');
           if (n.type === 'goal') setEditTargetDate(n.targetDate ?? '');
           if (n.type === 'feature') setEditPriority(n.priority?.toString() ?? '');
           if (n.type === 'requirement') setEditAcceptanceCriteria(n.acceptanceCriteria ?? '');
           if (n.type === 'task') setEditStatus(n.status);
-          if (n.type === 'gitref') {
-            setEditRepo(n.repo);
-            setEditRef(n.ref);
-            setEditUrl(n.url ?? '');
-            setEditMessage(n.message ?? '');
-          }
+          if (n.type === 'output') setEditOutputType(n.outputType);
         }
       } catch {
         setError('Failed to load node');
@@ -162,10 +152,8 @@ export function DetailPanel({ nodeId, onClose, onDeleted, onUpdated, onNavigate 
     const body: UpdateNodeRequest = {};
     const n = data.node;
 
-    if (n.type !== 'gitref') {
-      if (editTitle !== n.title) body.title = editTitle;
-      if (editDescription !== (n.description ?? '')) body.description = editDescription;
-    }
+    if (n.type !== 'output' && editTitle !== n.title) body.title = editTitle;
+    if (editDescription !== (n.description ?? '')) body.description = editDescription;
     if (n.type === 'goal' && editTargetDate !== (n.targetDate ?? '')) {
       body.targetDate = editTargetDate || undefined;
     }
@@ -178,12 +166,7 @@ export function DetailPanel({ nodeId, onClose, onDeleted, onUpdated, onNavigate 
     if (n.type === 'task' && editStatus !== n.status) {
       body.status = editStatus as UpdateNodeRequest['status'];
     }
-    if (n.type === 'gitref') {
-      if (editRepo !== n.repo) body.repo = editRepo;
-      if (editRef !== n.ref) body.ref = editRef;
-      if (editUrl !== (n.url ?? '')) body.url = editUrl;
-      if (editMessage !== (n.message ?? '')) body.message = editMessage;
-    }
+    if (n.type === 'output' && editOutputType !== n.outputType) body.outputType = editOutputType;
 
     try {
       const { error: apiError } = await api.PATCH('/namespaces/{namespace}/nodes/{id}', {
@@ -264,7 +247,7 @@ export function DetailPanel({ nodeId, onClose, onDeleted, onUpdated, onNavigate 
                 {getNodeTitle(node)}
               </span>
             ) : (
-              node.type !== 'gitref' && (
+              node.type !== 'output' && (
                 <input
                   className={styles.fieldInput}
                   value={editTitle}
@@ -319,13 +302,13 @@ export function DetailPanel({ nodeId, onClose, onDeleted, onUpdated, onNavigate 
             </div>
 
             {/* Common fields */}
-            {node.type !== 'gitref' && !editing && (
+            {!editing && (
               <div className={styles.fieldGroup}>
                 <span className={styles.fieldLabel}>Description</span>
                 <span className={styles.fieldValue}>{node.description || '—'}</span>
               </div>
             )}
-            {node.type !== 'gitref' && editing && (
+            {editing && (
               <div className={styles.fieldGroup}>
                 <span className={styles.fieldLabel}>Description</span>
                 <textarea
@@ -410,43 +393,25 @@ export function DetailPanel({ nodeId, onClose, onDeleted, onUpdated, onNavigate 
               </div>
             )}
 
-            {/* GitRef-specific */}
-            {node.type === 'gitref' && (
+            {/* Output-specific */}
+            {node.type === 'output' && (
               <>
                 <div className={styles.fieldGroup}>
-                  <span className={styles.fieldLabel}>Repository</span>
+                  <span className={styles.fieldLabel}>Output Type</span>
                   {editing ? (
-                    <input className={styles.fieldInput} value={editRepo} onChange={(e) => setEditRepo(e.target.value)} />
+                    <input className={styles.fieldInput} value={editOutputType} onChange={(e) => setEditOutputType(e.target.value)} />
                   ) : (
-                    <span className={styles.fieldValue}>{node.repo}</span>
+                    <span className={styles.fieldValue}>{node.outputType}</span>
                   )}
                 </div>
                 <div className={styles.fieldGroup}>
-                  <span className={styles.fieldLabel}>Ref Type</span>
-                  <span className={styles.fieldValue}>{node.refType}</span>
-                </div>
-                <div className={styles.fieldGroup}>
-                  <span className={styles.fieldLabel}>Ref</span>
-                  {editing ? (
-                    <input className={styles.fieldInput} value={editRef} onChange={(e) => setEditRef(e.target.value)} />
+                  <span className={styles.fieldLabel}>Payload</span>
+                  {node.payload ? (
+                    <pre className={`${styles.fieldValue} mono`} style={{ whiteSpace: 'pre-wrap', margin: 0 }}>
+                      {JSON.stringify(node.payload, null, 2)}
+                    </pre>
                   ) : (
-                    <span className={`${styles.fieldValue} mono`}>{node.ref}</span>
-                  )}
-                </div>
-                <div className={styles.fieldGroup}>
-                  <span className={styles.fieldLabel}>URL</span>
-                  {editing ? (
-                    <input className={styles.fieldInput} value={editUrl} onChange={(e) => setEditUrl(e.target.value)} />
-                  ) : (
-                    <span className={styles.fieldValue}>{node.url || '—'}</span>
-                  )}
-                </div>
-                <div className={styles.fieldGroup}>
-                  <span className={styles.fieldLabel}>Message</span>
-                  {editing ? (
-                    <textarea className={styles.fieldTextarea} value={editMessage} onChange={(e) => setEditMessage(e.target.value)} />
-                  ) : (
-                    <span className={styles.fieldValue}>{node.message || '—'}</span>
+                    <span className={styles.fieldValue}>—</span>
                   )}
                 </div>
               </>

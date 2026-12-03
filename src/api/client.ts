@@ -24,7 +24,7 @@ export type ChangeEntry = components['schemas']['ChangeEntry'];
 export type ChangeList = components['schemas']['ChangeList'];
 
 // ── Node type metadata ────────────────────────────────────────
-export const NODE_TYPES: NodeType[] = ['vision', 'goal', 'feature', 'requirement', 'task', 'gitref'];
+export const NODE_TYPES: NodeType[] = ['vision', 'goal', 'feature', 'requirement', 'task', 'output'];
 export const TASK_STATUSES: TaskStatus[] = ['backlog', 'in_progress', 'done', 'blocked'];
 
 export const NODE_TYPE_LABELS: Record<NodeType, string> = {
@@ -33,7 +33,7 @@ export const NODE_TYPE_LABELS: Record<NodeType, string> = {
   feature: 'Feature',
   requirement: 'Requirement',
   task: 'Task',
-  gitref: 'GitRef',
+  output: 'Output',
 };
 
 export const TASK_STATUS_LABELS: Record<TaskStatus, string> = {
@@ -49,8 +49,8 @@ export const VALID_CHILD_TYPES: Record<NodeType, NodeType[]> = {
   goal: ['feature'],
   feature: ['requirement'],
   requirement: ['task'],
-  task: ['gitref'],
-  gitref: [],
+  task: ['output'],
+  output: [],
 };
 
 // Edge type for each parent->child relationship
@@ -60,13 +60,13 @@ export const EDGE_TYPE_FOR_CHILD: Record<NodeType, EdgeType> = {
   feature: 'BREAKS_DOWN_TO',
   requirement: 'BREAKS_DOWN_TO',
   task: 'IMPLEMENTED_BY',
-  gitref: 'BREAKS_DOWN_TO', // unused, gitref has no children
+  output: 'BREAKS_DOWN_TO', // unused, output has no children
 };
 
 // Helper to get the title-like display for any node
 export function getNodeTitle(node: Node): string {
-  if (node.type === 'gitref') {
-    return `${node.repo}:${node.ref}`;
+  if (node.type === 'output') {
+    return node.description ? `${node.outputType}: ${node.description}` : node.outputType;
   }
   return node.title;
 }

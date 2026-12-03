@@ -62,7 +62,7 @@ export interface paths {
         put?: never;
         /**
          * Create an edge between two nodes
-         * @description Both nodes must exist in the request's namespace. `BREAKS_DOWN_TO` and `IMPLEMENTED_BY` follow the breakdown hierarchy (vision → goal → feature → requirement → task → gitref). `DEPENDS_ON` means the source depends on the target; both nodes must have the same type, a node can't depend on itself, and an edge that would close a cycle of `DEPENDS_ON` edges is rejected with 409. Creating a `DEPENDS_ON` edge that already exists is idempotent and returns 201 without creating a second edge.
+         * @description Both nodes must exist in the request's namespace. `BREAKS_DOWN_TO` and `IMPLEMENTED_BY` follow the breakdown hierarchy (vision → goal → feature → requirement → task → output). `DEPENDS_ON` means the source depends on the target; both nodes must have the same type, a node can't depend on itself, and an edge that would close a cycle of `DEPENDS_ON` edges is rejected with 409. Creating a `DEPENDS_ON` edge that already exists is idempotent and returns 201 without creating a second edge.
          */
         post: operations["createEdge"];
         /** Delete an edge between two nodes */
@@ -267,13 +267,11 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /** @enum {string} */
-        NodeType: "vision" | "goal" | "feature" | "requirement" | "task" | "gitref";
+        NodeType: "vision" | "goal" | "feature" | "requirement" | "task" | "output";
         /** @enum {string} */
         TaskStatus: "backlog" | "in_progress" | "done" | "blocked";
         /** @enum {string} */
         EdgeType: "BREAKS_DOWN_TO" | "IMPLEMENTED_BY" | "DEPENDS_ON";
-        /** @enum {string} */
-        GitRefKind: "commit" | "branch";
         /** @enum {string} */
         ChangeAction: "created" | "updated" | "deleted";
         Error: {
@@ -343,25 +341,35 @@ export interface components {
             description?: string;
             status: components["schemas"]["TaskStatus"];
         };
-        GitRef: {
+        /** @description Something a task produced, such as a Git branch, a document or a deployment. Attach it to its task with an `IMPLEMENTED_BY` edge from the task. Nodoplex stores `outputType` and `payload` without interpreting them. */
+        Output: {
             /** Format: uuid */
             id: string;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
-            type: "gitref";
-            /** @description Repository URL or name */
-            repo: string;
-            refType: components["schemas"]["GitRefKind"];
-            /** @description Commit SHA or branch name */
-            ref: string;
-            /** @description Link to remote (e.g. GitHub) */
-            url?: string;
-            /** @description Commit message or branch description */
-            message?: string;
+            type: "output";
+            /** @description Kind of output, chosen by the client, for example `git`. Nodoplex doesn't interpret it, but `git` has a documented payload shape (see GitOutputPayload). */
+            outputType: string;
+            /** @description What the output is */
+            description?: string;
+            payload?: components["schemas"]["OutputPayload"];
         };
-        Node: components["schemas"]["Vision"] | components["schemas"]["Goal"] | components["schemas"]["Feature"] | components["schemas"]["Requirement"] | components["schemas"]["Task"] | components["schemas"]["GitRef"];
+        /** @description Any JSON object. Nodoplex stores it and returns it unchanged, without interpreting or validating it. For `outputType: git`, use the shape of GitOutputPayload. */
+        OutputPayload: {
+            [key: string]: unknown;
+        };
+        /** @description Documented payload shape for an output with `outputType: git`. Nodoplex doesn't validate payloads against it. */
+        GitOutputPayload: {
+            /** @description Git remote URL, for example https://github.com/d4nyll/nodoplex.git */
+            repository?: string;
+            /** @description Git ref the work started from, for example `main` */
+            baseRef?: string;
+            /** @description Git ref that holds the work, for example a branch name or a commit SHA */
+            currentRef?: string;
+        };
+        Node: components["schemas"]["Vision"] | components["schemas"]["Goal"] | components["schemas"]["Feature"] | components["schemas"]["Requirement"] | components["schemas"]["Task"] | components["schemas"]["Output"];
         NodeArray: {
             nodes: components["schemas"]["Node"][];
         };
@@ -379,7 +387,7 @@ export interface components {
             node: components["schemas"]["Node"];
             children: components["schemas"]["TreeNode"][];
         };
-        CreateNodeRequest: components["schemas"]["CreateVision"] | components["schemas"]["CreateGoal"] | components["schemas"]["CreateFeature"] | components["schemas"]["CreateRequirement"] | components["schemas"]["CreateTask"] | components["schemas"]["CreateGitRef"];
+        CreateNodeRequest: components["schemas"]["CreateVision"] | components["schemas"]["CreateGoal"] | components["schemas"]["CreateFeature"] | components["schemas"]["CreateRequirement"] | components["schemas"]["CreateTask"] | components["schemas"]["CreateOutput"];
         CreateVision: {
             /**
              * @description discriminator enum property added by openapi-typescript
@@ -433,18 +441,18 @@ export interface components {
             description?: string;
             status: components["schemas"]["TaskStatus"];
         };
-        CreateGitRef: {
+        CreateOutput: {
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
              */
-            type: "gitref";
-            repo: string;
-            refType: components["schemas"]["GitRefKind"];
-            ref: string;
-            url?: string;
-            message?: string;
+            type: "output";
+            /** @description Kind of output, chosen by the client, for example `git`. Nodoplex doesn't interpret it, but `git` has a documented payload shape (see GitOutputPayload). */
+            outputType: string;
+            description?: string;
+            payload?: components["schemas"]["OutputPayload"];
         };
+        /** @description Fields to change. `outputType` and `payload` only apply to Output nodes, and `payload` replaces the whole stored payload. */
         UpdateNodeRequest: {
             title?: string;
             description?: string;
@@ -458,15 +466,8 @@ export interface components {
              * @description Only applicable for Goal nodes (YYYY-MM-DD)
              */
             targetDate?: string;
-            /** @description Only applicable for GitRef nodes */
-            repo?: string;
-            refType?: components["schemas"]["GitRefKind"];
-            /** @description Only applicable for GitRef nodes */
-            ref?: string;
-            /** @description Only applicable for GitRef nodes */
-            url?: string;
-            /** @description Only applicable for GitRef nodes */
-            message?: string;
+            outputType?: string;
+            payload?: components["schemas"]["OutputPayload"];
         };
         Edge: {
             /** Format: uuid */

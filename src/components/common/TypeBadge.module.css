@@ -41,8 +41,8 @@
   border-left-color: var(--color-task);
 }
 
-.gitref {
-  background: var(--color-gitref-bg);
-  color: var(--color-gitref);
-  border-left-color: var(--color-gitref);
+.output {
+  background: var(--color-output-bg);
+  color: var(--color-output);
+  border-left-color: var(--color-output);
 }

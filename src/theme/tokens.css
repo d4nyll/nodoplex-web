@@ -7,7 +7,7 @@
   --color-feature: #0D9488;
   --color-requirement: #D97706;
   --color-task: #16A34A;
-  --color-gitref: #6B7280;
+  --color-output: #6B7280;
 
   /* ── Task Status Colors ──────────────────────────────────── */
   --color-status-backlog: #6B7280;
@@ -71,7 +71,7 @@
   --color-feature-bg: color-mix(in srgb, var(--color-feature) 10%, white);
   --color-requirement-bg: color-mix(in srgb, var(--color-requirement) 10%, white);
   --color-task-bg: color-mix(in srgb, var(--color-task) 10%, white);
-  --color-gitref-bg: color-mix(in srgb, var(--color-gitref) 10%, white);
+  --color-output-bg: color-mix(in srgb, var(--color-output) 10%, white);
 
   /* Status backgrounds */
   --color-status-backlog-bg: color-mix(in srgb, var(--color-status-backlog) 10%, white);
@@ -99,7 +99,7 @@
   --color-feature-bg: color-mix(in srgb, var(--color-feature) 12%, black);
   --color-requirement-bg: color-mix(in srgb, var(--color-requirement) 12%, black);
   --color-task-bg: color-mix(in srgb, var(--color-task) 12%, black);
-  --color-gitref-bg: color-mix(in srgb, var(--color-gitref) 12%, black);
+  --color-output-bg: color-mix(in srgb, var(--color-output) 12%, black);
 
   /* Status backgrounds */
   --color-status-backlog-bg: color-mix(in srgb, var(--color-status-backlog) 12%, black);

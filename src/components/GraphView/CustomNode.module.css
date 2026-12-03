@@ -25,7 +25,7 @@
 .node.feature { border-left-color: var(--color-feature); }
 .node.requirement { border-left-color: var(--color-requirement); }
 .node.task { border-left-color: var(--color-task); }
-.node.gitref { border-left-color: var(--color-gitref); }
+.node.output { border-left-color: var(--color-output); }
 
 .header {
   display: flex;
