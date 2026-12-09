@@ -51,8 +51,20 @@
   font-weight: 500;
   background: var(--bg-secondary);
   color: var(--text-muted);
-  max-width: 140px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+}
+
+.footer {
+  flex-wrap: wrap;
+}
+
+.archived {
+  opacity: 0.55;
+  border-style: dashed;
+}
+
+.meta {
+  font-size: 10px;
+  color: var(--text-muted);
+  font-style: italic;
 }

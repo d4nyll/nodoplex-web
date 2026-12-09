@@ -1,95 +1,117 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
 import {
+  shortTitle,
   api,
-  NAMESPACE,
-  NODE_TYPE_LABELS,
-  getNodeTitle,
+  errorText,
+  unwrap,
+  userHeader,
+  optionalInt,
+  defaultPriority,
+  PARENT_TYPE,
+  CHILD_TYPE,
   type Node,
-  type EdgeType,
 } from '../../api/client';
 import { TypeBadge } from '../common/TypeBadge';
+import { useAppContext } from '../Layout/AppContext';
 import styles from './LinkNodeDialog.module.css';
+
+type Relation = 'prerequisite' | 'dependent' | 'parent' | 'child';
+
+const RELATION_LABELS: Record<Relation, string> = {
+  prerequisite: 'This Node depends on the target (Dependency Edge)',
+  dependent: 'The target depends on this Node (Dependency Edge)',
+  parent: 'The target is a Parent of this Node (Hierarchical Edge)',
+  child: 'The target is a Child of this Node (Hierarchical Edge)',
+};
+
+const MAX_RESULTS = 20;
 
 interface LinkNodeDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  sourceNode: Node;
+  node: Node;
   onLinked: () => void;
 }
 
-export function LinkNodeDialog({ open, onOpenChange, sourceNode, onLinked }: LinkNodeDialogProps) {
-  const [edgeType, setEdgeType] = useState<EdgeType>('BREAKS_DOWN_TO');
-  const [direction, setDirection] = useState<'child' | 'parent'>('child');
+export function LinkNodeDialog({ open, onOpenChange, node, onLinked }: LinkNodeDialogProps) {
+  const { graph, slug } = useAppContext();
+  const [relation, setRelation] = useState<Relation>('prerequisite');
   const [search, setSearch] = useState('');
-  const [results, setResults] = useState<Node[]>([]);
-  const [selectedTarget, setSelectedTarget] = useState<Node | null>(null);
+  const [target, setTarget] = useState<Node | null>(null);
+  const [priority, setPriority] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
-  // A node can only depend on nodes of its own type
-  const isDependency = edgeType === 'DEPENDS_ON';
+  const relations = (Object.keys(RELATION_LABELS) as Relation[]).filter(
+    (r) => (r !== 'parent' || PARENT_TYPE[node.type]) && (r !== 'child' || CHILD_TYPE[node.type]),
+  );
 
-  // Search
+  // A Hierarchical Edge needs the Type one level up or down. The server
+  // checks every other rule (e.g. cycles), and its refusal shows here.
+  const requiredType =
+    relation === 'parent' ? PARENT_TYPE[node.type] : relation === 'child' ? CHILD_TYPE[node.type] : null;
+  const results = graph.nodes
+    .filter(
+      (n) =>
+        n.id !== node.id &&
+        (!requiredType || n.type === requiredType) &&
+        n.fields.title.toLowerCase().includes(search.toLowerCase()),
+    )
+    .slice(0, MAX_RESULTS);
+
+  // Pre-fill the priority with the default of the server for the Parent of the new Edge
+  const parentId = relation === 'parent' ? target?.id : relation === 'child' ? node.id : undefined;
   useEffect(() => {
-    if (!search) return;
-    const timer = setTimeout(async () => {
-      const { data } = await api.GET('/namespaces/{namespace}/nodes', {
-        params: {
-          path: { namespace: NAMESPACE },
-          query: { search, limit: 10, type: isDependency ? sourceNode.type : undefined },
-        },
-      });
-      if (data) {
-        setResults(data.nodes.filter((n) => n.id !== sourceNode.id));
-      }
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [search, sourceNode.id, sourceNode.type, isDependency]);
+    if (!parentId) return;
+    let current = true;
+    defaultPriority(slug, parentId).then(
+      (p) => current && setPriority(String(p)),
+      () => {}, // The box keeps its text
+    );
+    return () => {
+      current = false;
+    };
+  }, [slug, parentId]);
 
   const handleSubmit = async () => {
-    if (!selectedTarget) return;
+    if (!target) return;
     setSubmitting(true);
     setError('');
-
     try {
-      const sourceId = direction === 'child' ? sourceNode.id : selectedTarget.id;
-      const targetId = direction === 'child' ? selectedTarget.id : sourceNode.id;
-
-      const { error: apiError, response } = await api.POST('/namespaces/{namespace}/edges', {
-        params: { path: { namespace: NAMESPACE } },
-        body: { sourceId, targetId, type: edgeType },
-      });
-      if (response.status === 409) {
-        throw new Error("Can't add this dependency because it would create a dependency cycle.");
-      }
-      if (apiError) throw new Error(`Can't create this link: ${apiError.message}`);
-
+      const hierarchical = relation === 'parent' || relation === 'child';
+      const thisIsTail = relation === 'prerequisite' || relation === 'parent';
+      const tail = thisIsTail ? node : target;
+      const head = thisIsTail ? target : node;
+      await unwrap(
+        api.POST('/products/{slug}/edges', {
+          params: { path: { slug }, header: userHeader() },
+          body: {
+            kind: hierarchical ? 'hierarchical' : 'dependency',
+            tailId: tail.id,
+            headId: head.id,
+            // Empty: the server gives the priority
+            priority: hierarchical ? optionalInt(priority) : undefined,
+            // The version of the Tail Node that this client last read
+            version: tail.version,
+          },
+        }),
+      );
       onOpenChange(false);
       onLinked();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create edge');
+      setError(errorText(err));
     } finally {
       setSubmitting(false);
     }
   };
 
-  const handleOpenChange = (o: boolean) => {
-    if (!o) {
-      setSearch('');
-      setResults([]);
-      setSelectedTarget(null);
-      setError('');
-    }
-    onOpenChange(o);
-  };
-
   return (
-    <Dialog.Root open={open} onOpenChange={handleOpenChange}>
+    <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className={styles.overlay} />
-        <Dialog.Content className={styles.dialog}>
+        <Dialog.Content className={styles.dialog} aria-describedby={undefined}>
           <div className={styles.header}>
             <Dialog.Title asChild>
               <h2>Link Node</h2>
@@ -101,92 +123,68 @@ export function LinkNodeDialog({ open, onOpenChange, sourceNode, onLinked }: Lin
 
           <div className={styles.body}>
             <div className={styles.formGroup}>
-              <span className={styles.label}>From</span>
+              <span className={styles.label}>This Node</span>
               <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
-                <TypeBadge type={sourceNode.type} />
-                <span style={{ fontSize: 'var(--font-sm)' }}>{getNodeTitle(sourceNode)}</span>
+                <TypeBadge type={node.type} />
+                <span style={{ fontSize: 'var(--font-sm)' }}>{shortTitle(node.fields.title)}</span>
               </div>
             </div>
 
             <div className={styles.formGroup}>
-              <span className={styles.label}>Direction</span>
+              <span className={styles.label}>Relation</span>
               <select
                 className={styles.select}
-                value={direction}
-                onChange={(e) => setDirection(e.target.value as 'child' | 'parent')}
+                value={relation}
+                onChange={(e) => {
+                  setRelation(e.target.value as Relation);
+                  setTarget(null);
+                }}
               >
-                {isDependency ? (
-                  <>
-                    <option value="child">This node depends on target</option>
-                    <option value="parent">Target depends on this node</option>
-                  </>
-                ) : (
-                  <>
-                    <option value="child">Add as child (this node → target)</option>
-                    <option value="parent">Add as parent (target → this node)</option>
-                  </>
-                )}
+                {relations.map((r) => (
+                  <option key={r} value={r}>{RELATION_LABELS[r]}</option>
+                ))}
               </select>
             </div>
 
-            <div className={styles.formGroup}>
-              <span className={styles.label}>Edge Type</span>
-              <select
-                className={styles.select}
-                value={edgeType}
-                onChange={(e) => {
-                  const type = e.target.value as EdgeType;
-                  setEdgeType(type);
-                  // Drop a target of another type when switching to DEPENDS_ON
-                  if (type === 'DEPENDS_ON' && selectedTarget && selectedTarget.type !== sourceNode.type) {
-                    setSelectedTarget(null);
-                    setSearch('');
-                  }
-                  // The search effect fetches again only when the type filter changes
-                  if ((type === 'DEPENDS_ON') !== isDependency) setResults([]);
-                }}
-              >
-                <option value="BREAKS_DOWN_TO">BREAKS_DOWN_TO</option>
-                <option value="IMPLEMENTED_BY">IMPLEMENTED_BY</option>
-                <option value="DEPENDS_ON">DEPENDS_ON</option>
-              </select>
-            </div>
+            {requiredType && (
+              <div className={styles.formGroup}>
+                <span className={styles.label}>
+                  Priority of the Child under the Parent (lower first). Pre-filled with the priority that the
+                  server gives if you clear the box.
+                </span>
+                <input
+                  className={styles.input}
+                  type="number"
+                  value={priority}
+                  onChange={(e) => setPriority(e.target.value)}
+                  placeholder="Given by the server"
+                />
+              </div>
+            )}
 
             <div className={styles.formGroup}>
               <span className={styles.label}>Target Node</span>
               <input
                 className={styles.input}
-                placeholder="Search for a node..."
+                placeholder="Filter by title..."
                 value={search}
-                onChange={(e) => {
-                  setSearch(e.target.value);
-                  setSelectedTarget(null);
-                  if (!e.target.value) setResults([]);
-                }}
+                onChange={(e) => setSearch(e.target.value)}
               />
-              {results.length > 0 && (
-                <div className={styles.searchResults}>
-                  {results.map((n) => (
-                    <div
-                      key={n.id}
-                      className={`${styles.searchItem} ${selectedTarget?.id === n.id ? styles.selected : ''}`}
-                      onClick={() => {
-                        setSelectedTarget(n);
-                        setSearch(getNodeTitle(n));
-                        setResults([]);
-                      }}
-                    >
-                      <TypeBadge type={n.type} />
-                      <span>{getNodeTitle(n)}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-              {selectedTarget && (
-                <div style={{ fontSize: 'var(--font-xs)', color: 'var(--text-muted)', marginTop: 'var(--space-1)' }}>
-                  Selected: {NODE_TYPE_LABELS[selectedTarget.type]} — {selectedTarget.id.slice(0, 8)}...
-                </div>
-              )}
+              <div className={styles.searchResults}>
+                {results.length === 0 && (
+                  <div className={styles.searchItem}>No Nodes match</div>
+                )}
+                {results.map((n) => (
+                  <div
+                    key={n.id}
+                    className={`${styles.searchItem} ${target?.id === n.id ? styles.selected : ''}`}
+                    onClick={() => setTarget(n)}
+                  >
+                    <TypeBadge type={n.type} />
+                    <span>{shortTitle(n.fields.title)}</span>
+                  </div>
+                ))}
+              </div>
             </div>
 
             {error && <div className={styles.error}>{error}</div>}
@@ -198,7 +196,7 @@ export function LinkNodeDialog({ open, onOpenChange, sourceNode, onLinked }: Lin
             </Dialog.Close>
             <button
               className={styles.submitBtn}
-              disabled={!selectedTarget || submitting}
+              disabled={!target || submitting}
               onClick={handleSubmit}
             >
               {submitting ? 'Linking...' : 'Link'}

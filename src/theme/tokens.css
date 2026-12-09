@@ -2,15 +2,16 @@
 
 :root {
   /* ── Node Type Colors (base) ─────────────────────────────── */
+  --color-product: #DB2777;
   --color-vision: #7C3AED;
   --color-goal: #2563EB;
   --color-feature: #0D9488;
   --color-requirement: #D97706;
   --color-task: #16A34A;
-  --color-output: #6B7280;
+  --color-subtask: #65A30D;
 
-  /* ── Task Status Colors ──────────────────────────────────── */
-  --color-status-backlog: #6B7280;
+  /* ── Status Colors ──────────────────────────────────── */
+  --color-status-not_started: #6B7280;
   --color-status-in_progress: #2563EB;
   --color-status-done: #16A34A;
   --color-status-blocked: #DC2626;
@@ -66,15 +67,16 @@
   --border-subtle: #F3F4F6;
 
   /* Node type backgrounds (10% tint on white) */
+  --color-product-bg: color-mix(in srgb, var(--color-product) 10%, white);
   --color-vision-bg: color-mix(in srgb, var(--color-vision) 10%, white);
   --color-goal-bg: color-mix(in srgb, var(--color-goal) 10%, white);
   --color-feature-bg: color-mix(in srgb, var(--color-feature) 10%, white);
   --color-requirement-bg: color-mix(in srgb, var(--color-requirement) 10%, white);
   --color-task-bg: color-mix(in srgb, var(--color-task) 10%, white);
-  --color-output-bg: color-mix(in srgb, var(--color-output) 10%, white);
+  --color-subtask-bg: color-mix(in srgb, var(--color-subtask) 10%, white);
 
   /* Status backgrounds */
-  --color-status-backlog-bg: color-mix(in srgb, var(--color-status-backlog) 10%, white);
+  --color-status-not_started-bg: color-mix(in srgb, var(--color-status-not_started) 10%, white);
   --color-status-in_progress-bg: color-mix(in srgb, var(--color-status-in_progress) 10%, white);
   --color-status-done-bg: color-mix(in srgb, var(--color-status-done) 10%, white);
   --color-status-blocked-bg: color-mix(in srgb, var(--color-status-blocked) 10%, white);
@@ -94,15 +96,16 @@
   --border-subtle: #1E293B;
 
   /* Node type backgrounds (12% tint on black) */
+  --color-product-bg: color-mix(in srgb, var(--color-product) 12%, black);
   --color-vision-bg: color-mix(in srgb, var(--color-vision) 12%, black);
   --color-goal-bg: color-mix(in srgb, var(--color-goal) 12%, black);
   --color-feature-bg: color-mix(in srgb, var(--color-feature) 12%, black);
   --color-requirement-bg: color-mix(in srgb, var(--color-requirement) 12%, black);
   --color-task-bg: color-mix(in srgb, var(--color-task) 12%, black);
-  --color-output-bg: color-mix(in srgb, var(--color-output) 12%, black);
+  --color-subtask-bg: color-mix(in srgb, var(--color-subtask) 12%, black);
 
   /* Status backgrounds */
-  --color-status-backlog-bg: color-mix(in srgb, var(--color-status-backlog) 12%, black);
+  --color-status-not_started-bg: color-mix(in srgb, var(--color-status-not_started) 12%, black);
   --color-status-in_progress-bg: color-mix(in srgb, var(--color-status-in_progress) 12%, black);
   --color-status-done-bg: color-mix(in srgb, var(--color-status-done) 12%, black);
   --color-status-blocked-bg: color-mix(in srgb, var(--color-status-blocked) 12%, black);

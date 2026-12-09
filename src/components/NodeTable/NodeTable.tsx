@@ -1,274 +1,308 @@
 import { useState, useEffect } from 'react';
-import { ChevronUp, ChevronDown, ChevronsUpDown, Search, CalendarDays } from 'lucide-react';
+import { X } from 'lucide-react';
 import {
+  shortTitle,
   api,
-  NAMESPACE,
+  errorText,
+  splitList,
+  unwrap,
+  userHeader,
   NODE_TYPES,
   NODE_TYPE_LABELS,
-  getNodeTitle,
+  STATUSES,
+  STATUS_LABELS,
+  type ListNodesQuery,
   type Node,
   type NodeType,
+  type Status,
 } from '../../api/client';
 import { TypeBadge } from '../common/TypeBadge';
-import { StatusBadge } from '../common/StatusBadge';
+import { CheckList } from '../common/CheckList';
+import { StatusBadge, BlockedBadge, ArchivedBadge } from '../common/StatusBadge';
+import { useAppContext } from '../Layout/AppContext';
 import styles from './NodeTable.module.css';
 
 interface NodeTableProps {
-  onSelectNode: (node: Node) => void;
-  refreshKey: number;
+  onSelectNode: (nodeId: string) => void;
 }
 
-type SortField = 'type' | 'title' | 'status' | 'priority' | 'targetDate';
-type SortDir = 'asc' | 'desc';
+// The ListNodes filters whose values are Node ids
+type RelationFilter = 'childrenOf' | 'descendantsOf' | 'parentsOf' | 'ancestorsOf' | 'dependentsOf' | 'prerequisitesOf';
 
-const PAGE_SIZES = [25, 50, 100] as const;
+const RELATION_LABELS: Record<RelationFilter, string> = {
+  childrenOf: 'Children of',
+  descendantsOf: 'Descendants of',
+  parentsOf: 'Parents of',
+  ancestorsOf: 'Ancestors of',
+  dependentsOf: 'Dependents of',
+  prerequisitesOf: 'Prerequisites of',
+};
 
-function SortIcon({ field, sortField, sortDir }: { field: SortField; sortField: SortField; sortDir: SortDir }) {
-  if (sortField !== field) return <ChevronsUpDown size={14} className={styles.sortIcon} />;
-  return sortDir === 'asc'
-    ? <ChevronUp size={14} className={`${styles.sortIcon} ${styles.active}`} />
-    : <ChevronDown size={14} className={`${styles.sortIcon} ${styles.active}`} />;
+// The values of the archived filter for each choice. Absent: the server uses [false].
+const ARCHIVED_VALUES = { default: undefined, archived: [true], both: [false, true] };
+
+const TYPE_OPTIONS = NODE_TYPES.map((t) => ({ value: t, label: NODE_TYPE_LABELS[t] }));
+const STATUS_OPTIONS = STATUSES.map((s) => ({ value: s, label: STATUS_LABELS[s] }));
+
+// The values of an assignee or watcher filter. The empty text matches no assignee or no watchers.
+function userValues(text: string, none: boolean): string[] | undefined {
+  const values = [...splitList(text), ...(none ? [''] : [])];
+  return values.length > 0 ? values : undefined;
 }
 
-export function NodeTable({ onSelectNode, refreshKey }: NodeTableProps) {
-  const [nodes, setNodes] = useState<Node[]>([]);
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(true);
+// Lists the Nodes of the Product with ListNodes, one page at a time
+export function NodeTable({ onSelectNode }: NodeTableProps) {
+  const { graph, slug, includeArchived, refreshKey } = useAppContext();
 
   // Filters
-  const [typeFilter, setTypeFilter] = useState<NodeType | ''>('');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [searchDebounced, setSearchDebounced] = useState('');
-  const [dateFrom, setDateFrom] = useState('');
-  const [dateTo, setDateTo] = useState('');
-  const [showDateFilter, setShowDateFilter] = useState(false);
-
-  // Pagination
-  const [pageSize, setPageSize] = useState<number>(25);
-  const [offset, setOffset] = useState(0);
-
-  // Sort (client-side)
-  const [sortField, setSortField] = useState<SortField>('type');
-  const [sortDir, setSortDir] = useState<SortDir>('asc');
-
-  // Debounce search
-  useEffect(() => {
-    const timer = setTimeout(() => setSearchDebounced(searchQuery), 300);
-    return () => clearTimeout(timer);
-  }, [searchQuery]);
-
-  // Reset offset when filters change
-  const filterKey = JSON.stringify([typeFilter, searchDebounced, pageSize, dateFrom, dateTo]);
-  const [prevFilterKey, setPrevFilterKey] = useState(filterKey);
-  if (filterKey !== prevFilterKey) {
-    setPrevFilterKey(filterKey);
-    setOffset(0);
+  const [types, setTypes] = useState<NodeType[]>([]);
+  const [statuses, setStatuses] = useState<Status[]>([]);
+  const [assignees, setAssignees] = useState('');
+  const [noAssignee, setNoAssignee] = useState(false);
+  const [watchers, setWatchers] = useState('');
+  const [noWatchers, setNoWatchers] = useState(false);
+  const [archived, setArchived] = useState<keyof typeof ARCHIVED_VALUES>(includeArchived ? 'both' : 'default');
+  // Follow the "Include archived" setting of the sidebar when it changes
+  const [prevIncludeArchived, setPrevIncludeArchived] = useState(includeArchived);
+  if (includeArchived !== prevIncludeArchived) {
+    setPrevIncludeArchived(includeArchived);
+    setArchived(includeArchived ? 'both' : 'default');
   }
+  const [blocked, setBlocked] = useState<'' | 'true' | 'false'>('');
+  const [relations, setRelations] = useState<{ filter: RelationFilter; id: string }[]>([]);
+  const [newRelation, setNewRelation] = useState<RelationFilter>('childrenOf');
+  const [newRelationId, setNewRelationId] = useState('');
 
-  // Show loading whenever the query changes; the fetch effect clears it
-  const queryKey = JSON.stringify([typeFilter, searchDebounced, offset, pageSize, refreshKey]);
+  // Sort and page size
+  const [sort, setSort] = useState<'lastUpdated' | 'priority'>('lastUpdated');
+  const [direction, setDirection] = useState<'descending' | 'ascending'>('descending');
+  const [limit, setLimit] = useState('25');
+
+  const query: ListNodesQuery = {
+    type: types.length > 0 ? types : undefined,
+    status: statuses.length > 0 ? statuses : undefined,
+    assignee: userValues(assignees, noAssignee),
+    watcher: userValues(watchers, noWatchers),
+    archived: ARCHIVED_VALUES[archived],
+    blocked: blocked === '' ? undefined : [blocked === 'true'],
+    sort,
+    direction: sort === 'lastUpdated' ? direction : undefined,
+    limit: Number(limit),
+  };
+  for (const r of relations) (query[r.filter] ??= []).push(r.id);
+  const queryKey = JSON.stringify(query);
+
+  // Keyset pagination: the start of each page after the first is the
+  // lastKey and the id of the last Node of the page before it
+  const [cursors, setCursors] = useState<{ key: number; id: string }[]>([]);
   const [prevQueryKey, setPrevQueryKey] = useState(queryKey);
   if (queryKey !== prevQueryKey) {
     setPrevQueryKey(queryKey);
-    setLoading(true);
+    setCursors([]);
   }
 
+  const [page, setPage] = useState<{ nodes: Node[]; lastKey?: number } | null>(null);
+  const [error, setError] = useState('');
+
   useEffect(() => {
-    const fetchNodes = async () => {
-      try {
-        const { data } = await api.GET('/namespaces/{namespace}/nodes', {
-          params: {
-            path: { namespace: NAMESPACE },
-            query: {
-              type: typeFilter || undefined,
-              search: searchDebounced || undefined,
-              offset,
-              limit: pageSize,
-            },
-          },
-        });
-        if (data) {
-          setNodes(data.nodes);
-          setTotal(data.total);
-        }
-      } catch {
-        // Silently handle - nodes will be empty
-      } finally {
-        setLoading(false);
-      }
+    if (!slug) return;
+    let current = true;
+    const cursor = cursors[cursors.length - 1];
+    unwrap(
+      api.GET('/products/{slug}/nodes', {
+        params: {
+          path: { slug },
+          header: userHeader(),
+          query: { ...(JSON.parse(queryKey) as ListNodesQuery), startAfterKey: cursor?.key, startAfterId: cursor?.id },
+        },
+      }),
+    ).then(
+      (result) => {
+        if (!current) return;
+        setPage(result);
+        setError('');
+      },
+      (err) => {
+        if (!current) return;
+        setPage(null);
+        setError(errorText(err));
+      },
+    );
+    return () => {
+      current = false;
     };
-    fetchNodes();
-  }, [typeFilter, searchDebounced, offset, pageSize, refreshKey]);
+  }, [slug, queryKey, cursors, refreshKey]);
 
-  const handleSort = (field: SortField) => {
-    if (sortField === field) {
-      setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
-    } else {
-      setSortField(field);
-      setSortDir('asc');
-    }
-  };
-
-  // Client-side date range filter
-  const dateFiltered = nodes.filter((node) => {
-    if (!dateFrom && !dateTo) return true;
-    if (node.type !== 'goal') return !dateFrom && !dateTo ? true : false;
-    const td = node.targetDate;
-    if (!td) return false;
-    if (dateFrom && td < dateFrom) return false;
-    if (dateTo && td > dateTo) return false;
-    return true;
-  });
-
-  // Client-side sort
-  const sorted = [...dateFiltered].sort((a, b) => {
-    const dir = sortDir === 'asc' ? 1 : -1;
-    switch (sortField) {
-      case 'type':
-        return a.type.localeCompare(b.type) * dir;
-      case 'title':
-        return getNodeTitle(a).localeCompare(getNodeTitle(b)) * dir;
-      case 'status': {
-        const sa = a.type === 'task' ? a.status : '';
-        const sb = b.type === 'task' ? b.status : '';
-        return sa.localeCompare(sb) * dir;
-      }
-      case 'priority': {
-        const pa = a.type === 'feature' ? (a.priority ?? 999) : 999;
-        const pb = b.type === 'feature' ? (b.priority ?? 999) : 999;
-        return (pa - pb) * dir;
-      }
-      case 'targetDate': {
-        const da = a.type === 'goal' ? (a.targetDate ?? '') : '';
-        const db = b.type === 'goal' ? (b.targetDate ?? '') : '';
-        if (!da && !db) return 0;
-        if (!da) return 1;
-        if (!db) return -1;
-        return da.localeCompare(db) * dir;
-      }
-      default:
-        return 0;
-    }
-  });
-
-  const totalPages = Math.ceil(total / pageSize);
-  const currentPage = Math.floor(offset / pageSize) + 1;
+  const nodes = page?.nodes ?? [];
+  const last = nodes[nodes.length - 1];
+  const parentId = query.childrenOf?.length === 1 ? query.childrenOf[0] : undefined;
+  // The priority of the Hierarchical Edge from the Node to the Parent that childrenOf names
+  const priorityOf = (node: Node) =>
+    graph.edges.find((e) => e.kind === 'hierarchical' && e.tailId === node.id && e.headId === parentId)?.priority;
+  const titleOf = (id: string) => shortTitle(graph.byId.get(id)?.fields.title ?? id);
 
   return (
     <div className={styles.wrapper}>
-      <div className={styles.toolbar}>
-        <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-          <Search size={14} style={{ position: 'absolute', left: 10, color: 'var(--text-muted)' }} />
+      <div className={styles.filters}>
+        <div className={styles.filterRow}>
+          <span className={styles.filterLabel}>Type</span>
+          <CheckList options={TYPE_OPTIONS} values={types} onChange={setTypes} />
+        </div>
+        <div className={styles.filterRow}>
+          <span className={styles.filterLabel}>Status</span>
+          <CheckList options={STATUS_OPTIONS} values={statuses} onChange={setStatuses} />
+          <span className={styles.filterLabel}>Blocked</span>
+          <select className={styles.filterSelect} value={blocked} onChange={(e) => setBlocked(e.target.value as typeof blocked)}>
+            <option value="">No filter</option>
+            <option value="true">Blocked</option>
+            <option value="false">Not blocked</option>
+          </select>
+          <span className={styles.filterLabel}>Archived</span>
+          <select
+            className={styles.filterSelect}
+            value={archived}
+            onChange={(e) => setArchived(e.target.value as typeof archived)}
+          >
+            <option value="default">Not archived (default)</option>
+            <option value="archived">Archived</option>
+            <option value="both">Archived or not</option>
+          </select>
+        </div>
+        <div className={styles.filterRow}>
+          <span className={styles.filterLabel}>Assignee</span>
           <input
             className={styles.searchInput}
-            style={{ paddingLeft: 30 }}
-            placeholder="Search nodes..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            value={assignees}
+            onChange={(e) => setAssignees(e.target.value)}
+            placeholder="User IDs, comma-separated"
+          />
+          <CheckList
+            options={[{ value: true, label: 'No assignee' }]}
+            values={noAssignee ? [true] : []}
+            onChange={(v) => setNoAssignee(v.length > 0)}
+          />
+          <span className={styles.filterLabel}>Watcher</span>
+          <input
+            className={styles.searchInput}
+            value={watchers}
+            onChange={(e) => setWatchers(e.target.value)}
+            placeholder="User IDs, comma-separated"
+          />
+          <CheckList
+            options={[{ value: true, label: 'No watchers' }]}
+            values={noWatchers ? [true] : []}
+            onChange={(v) => setNoWatchers(v.length > 0)}
           />
         </div>
-        <select
-          className={styles.filterSelect}
-          value={typeFilter}
-          onChange={(e) => setTypeFilter(e.target.value as NodeType | '')}
-        >
-          <option value="">All types</option>
-          {NODE_TYPES.map((t) => (
-            <option key={t} value={t}>{NODE_TYPE_LABELS[t]}</option>
-          ))}
-        </select>
-        <button
-          className={`${styles.dateFilterBtn} ${(dateFrom || dateTo) ? styles.dateFilterActive : ''}`}
-          onClick={() => setShowDateFilter(!showDateFilter)}
-          title="Filter by target date range"
-        >
-          <CalendarDays size={14} />
-          Target Date
-          {(dateFrom || dateTo) && (
-            <span
-              className={styles.clearDateFilter}
-              onClick={(e) => { e.stopPropagation(); setDateFrom(''); setDateTo(''); }}
-              title="Clear date filter"
-            >
-              &times;
+        <div className={styles.filterRow}>
+          <select
+            className={styles.filterSelect}
+            value={newRelation}
+            onChange={(e) => setNewRelation(e.target.value as RelationFilter)}
+          >
+            {(Object.keys(RELATION_LABELS) as RelationFilter[]).map((r) => (
+              <option key={r} value={r}>{RELATION_LABELS[r]}</option>
+            ))}
+          </select>
+          <select className={styles.filterSelect} value={newRelationId} onChange={(e) => setNewRelationId(e.target.value)}>
+            <option value="">Choose a Node</option>
+            {graph.nodes.map((n) => (
+              <option key={n.id} value={n.id}>{NODE_TYPE_LABELS[n.type]}: {shortTitle(n.fields.title)}</option>
+            ))}
+          </select>
+          <button
+            className={styles.pageBtn}
+            disabled={!newRelationId}
+            onClick={() => setRelations((prev) => [...prev, { filter: newRelation, id: newRelationId }])}
+          >
+            Add filter
+          </button>
+          {relations.map((r, i) => (
+            <span key={i} className={styles.chip}>
+              {RELATION_LABELS[r.filter]} {titleOf(r.id)}
+              <button title="Remove the filter" onClick={() => setRelations((prev) => prev.filter((_, j) => j !== i))}>
+                <X size={12} />
+              </button>
             </span>
+          ))}
+        </div>
+        <div className={styles.filterRow}>
+          <span className={styles.filterLabel}>Sort</span>
+          <select className={styles.filterSelect} value={sort} onChange={(e) => setSort(e.target.value as typeof sort)}>
+            <option value="lastUpdated">Last updated (version, then id)</option>
+            <option value="priority">Priority under the Parent of "Children of" (needs exactly 1)</option>
+          </select>
+          {sort === 'lastUpdated' && (
+            <select
+              className={styles.filterSelect}
+              value={direction}
+              onChange={(e) => setDirection(e.target.value as typeof direction)}
+            >
+              <option value="descending">Highest version first</option>
+              <option value="ascending">Lowest version first</option>
+            </select>
           )}
-        </button>
+          <span className={styles.filterLabel}>Page size (limit)</span>
+          <input
+            className={styles.searchInput}
+            style={{ minWidth: 0, width: 80 }}
+            type="number"
+            min={1}
+            max={200}
+            value={limit}
+            onChange={(e) => setLimit(e.target.value)}
+          />
+        </div>
       </div>
 
-      {showDateFilter && (
-        <div className={styles.dateFilterRow}>
-          <label className={styles.dateFilterLabel}>From</label>
-          <input
-            className={styles.dateInput}
-            type="date"
-            value={dateFrom}
-            onChange={(e) => setDateFrom(e.target.value)}
-          />
-          <label className={styles.dateFilterLabel}>To</label>
-          <input
-            className={styles.dateInput}
-            type="date"
-            value={dateTo}
-            onChange={(e) => setDateTo(e.target.value)}
-          />
-        </div>
-      )}
+      {error && <div className={styles.error}>{error}</div>}
 
       <div className={styles.tableContainer}>
         <table className={styles.table}>
           <thead>
             <tr>
-              <th onClick={() => handleSort('type')} style={{ width: 120 }}>
-                Type <SortIcon field="type" sortField={sortField} sortDir={sortDir} />
-              </th>
-              <th onClick={() => handleSort('title')}>
-                Title <SortIcon field="title" sortField={sortField} sortDir={sortDir} />
-              </th>
-              <th>Description</th>
-              <th onClick={() => handleSort('status')} style={{ width: 120 }}>
-                Status <SortIcon field="status" sortField={sortField} sortDir={sortDir} />
-              </th>
-              <th onClick={() => handleSort('priority')} style={{ width: 90 }}>
-                Priority <SortIcon field="priority" sortField={sortField} sortDir={sortDir} />
-              </th>
-              <th onClick={() => handleSort('targetDate')} style={{ width: 120 }}>
-                Target Date <SortIcon field="targetDate" sortField={sortField} sortDir={sortDir} />
-              </th>
-              <th style={{ width: 200 }}>ID</th>
+              <th style={{ width: 120 }}>Type</th>
+              <th>Title</th>
+              <th style={{ width: 220 }}>Status</th>
+              <th style={{ width: 110 }}>Assignee</th>
+              <th style={{ width: 130 }}>Watchers</th>
+              {sort === 'priority' && <th style={{ width: 80 }}>Priority</th>}
+              <th style={{ width: 80 }}>Version</th>
+              <th style={{ width: 110 }}>ID</th>
             </tr>
           </thead>
           <tbody>
-            {loading && nodes.length === 0 ? (
+            {nodes.length === 0 ? (
               <tr>
-                <td colSpan={7} className={styles.emptyState}>Loading...</td>
-              </tr>
-            ) : sorted.length === 0 ? (
-              <tr>
-                <td colSpan={7} className={styles.emptyState}>
-                  No nodes found. Create one to get started.
+                <td colSpan={8} className={styles.emptyState}>
+                  {page ? 'No Nodes match.' : error ? '' : 'Loading...'}
                 </td>
               </tr>
             ) : (
-              sorted.map((node) => (
-                <tr key={node.id} onClick={() => onSelectNode(node)}>
+              nodes.map((node) => (
+                <tr
+                  key={node.id}
+                  onClick={() => onSelectNode(node.id)}
+                  className={node.archived ? styles.archivedRow : undefined}
+                >
                   <td><TypeBadge type={node.type} /></td>
-                  <td className={styles.titleCell}>{getNodeTitle(node)}</td>
-                  <td className={styles.descCell}>
-                    {node.description ?? '—'}
-                  </td>
+                  <td className={styles.titleCell}>{shortTitle(node.fields.title)}</td>
                   <td>
-                    {node.type === 'task' ? <StatusBadge status={node.status} /> : '—'}
+                    <div className={styles.badges}>
+                      {/* Whether the status is derived, and whether the Node is blocked, come from the graph */}
+                      <StatusBadge
+                        status={node.fields.status}
+                        derived={graph.byId.has(node.id) && !graph.leaves.has(node.id)}
+                      />
+                      {graph.blocked.has(node.id) && <BlockedBadge />}
+                      <ArchivedBadge node={node} />
+                    </div>
                   </td>
-                  <td>
-                    {node.type === 'feature' ? (node.priority ?? '—') : '—'}
-                  </td>
-                  <td className={styles.dateCell}>
-                    {node.type === 'goal' && node.targetDate
-                      ? new Date(node.targetDate + 'T00:00:00').toLocaleDateString()
-                      : '—'}
-                  </td>
-                  <td className={styles.idCell}>{node.id.slice(0, 8)}...</td>
+                  <td>{node.fields.assignee ?? '—'}</td>
+                  <td>{node.watchers.join(', ') || '—'}</td>
+                  {sort === 'priority' && <td className={styles.idCell}>{priorityOf(node)}</td>}
+                  <td className={styles.idCell}>{node.version}</td>
+                  <td className={styles.idCell} title={node.id}>{node.id.slice(0, 8)}...</td>
                 </tr>
               ))
             )}
@@ -278,34 +312,26 @@ export function NodeTable({ onSelectNode, refreshKey }: NodeTableProps) {
 
       <div className={styles.pagination}>
         <div className={styles.pageInfo}>
-          {total > 0
-            ? `Showing ${offset + 1}–${Math.min(offset + pageSize, total)} of ${total}`
-            : 'No results'}
+          Page {cursors.length + 1}, {nodes.length} Nodes
+          {page?.lastKey !== undefined && `, lastKey ${page.lastKey}`}
+          {page && nodes.length < Number(limit) && ' (the last page)'}
         </div>
         <div className={styles.pageControls}>
-          <select
-            className={styles.pageSizeSelect}
-            value={pageSize}
-            onChange={(e) => setPageSize(Number(e.target.value))}
-          >
-            {PAGE_SIZES.map((s) => (
-              <option key={s} value={s}>{s} per page</option>
-            ))}
-          </select>
+          <button className={styles.pageBtn} disabled={cursors.length === 0} onClick={() => setCursors([])}>
+            First
+          </button>
           <button
             className={styles.pageBtn}
-            disabled={offset === 0}
-            onClick={() => setOffset((o) => Math.max(0, o - pageSize))}
+            disabled={cursors.length === 0}
+            onClick={() => setCursors((prev) => prev.slice(0, -1))}
           >
             Previous
           </button>
-          <span style={{ fontSize: 'var(--font-sm)', color: 'var(--text-secondary)' }}>
-            Page {currentPage} of {Math.max(1, totalPages)}
-          </span>
           <button
             className={styles.pageBtn}
-            disabled={offset + pageSize >= total}
-            onClick={() => setOffset((o) => o + pageSize)}
+            disabled={!last || page?.lastKey === undefined || nodes.length < Number(limit)}
+            onClick={() => setCursors((prev) => [...prev, { key: page!.lastKey!, id: last.id }])}
+            title="Start after the lastKey and the id of the last Node of this page"
           >
             Next
           </button>

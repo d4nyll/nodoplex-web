@@ -4,114 +4,259 @@
  */
 
 export interface paths {
-    "/namespaces/{namespace}/nodes": {
+    "/products": {
         parameters: {
             query?: never;
-            header?: never;
-            path: {
-                /** @description Identifier of the namespace the request operates in: 1 to 256 ASCII letters, digits, hyphens, underscores, colons and periods, with no period at the start or end. Nodoplex attaches no meaning to the value. */
-                namespace: components["parameters"]["Namespace"];
+            header: {
+                /**
+                 * @description The user ID of the user who sends the request, percent-encoded. The
+                 *     server percent-decodes the value (e.g. `%20alice` gives ` alice`).
+                 */
+                "Nodoplex-User-Id": components["parameters"]["UserIdHeader"];
             };
+            path?: never;
             cookie?: never;
         };
-        /** List and filter nodes */
-        get: operations["listNodes"];
+        /** List the Product Nodes, in code point order of their slugs */
+        get: operations["ListProducts"];
         put?: never;
-        /** Create a node */
-        post: operations["createNode"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/namespaces/{namespace}/nodes/{id}": {
+    "/products/{slug}": {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /**
+                 * @description The user ID of the user who sends the request, percent-encoded. The
+                 *     server percent-decodes the value (e.g. `%20alice` gives ` alice`).
+                 */
+                "Nodoplex-User-Id": components["parameters"]["UserIdHeader"];
+            };
             path: {
-                /** @description Identifier of the namespace the request operates in: 1 to 256 ASCII letters, digits, hyphens, underscores, colons and periods, with no period at the start or end. Nodoplex attaches no meaning to the value. */
-                namespace: components["parameters"]["Namespace"];
+                /** @description The slug of the Product. */
+                slug: components["parameters"]["Slug"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Create a Product, with its Product Node and its Changefeed */
+        put: operations["CreateProduct"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/products/{slug}/nodes": {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description The user ID of the user who sends the request, percent-encoded. The
+                 *     server percent-decodes the value (e.g. `%20alice` gives ` alice`).
+                 */
+                "Nodoplex-User-Id": components["parameters"]["UserIdHeader"];
+            };
+            path: {
+                /** @description The slug of the Product. */
+                slug: components["parameters"]["Slug"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List the Nodes that match each filter, one page at a time
+         * @description Each parameter from `type` to `prerequisitesOf` is a filter. A Node
+         *     matches a filter if it matches at least one value of the filter. A
+         *     Node matches `search` if its `title` or `description` contains the
+         *     text of `search`, ignoring case.
+         */
+        get: operations["ListNodes"];
+        put?: never;
+        /** Create a Node, with a Hierarchical Edge to each of its Parents */
+        post: operations["CreateNode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/products/{slug}/nodes/{id}": {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description The user ID of the user who sends the request, percent-encoded. The
+                 *     server percent-decodes the value (e.g. `%20alice` gives ` alice`).
+                 */
+                "Nodoplex-User-Id": components["parameters"]["UserIdHeader"];
+            };
+            path: {
+                /** @description The slug of the Product. */
+                slug: components["parameters"]["Slug"];
+                /** @description The `id` of the Node. */
                 id: components["parameters"]["NodeId"];
             };
             cookie?: never;
         };
-        /** Get a node by ID with its direct relationships */
-        get: operations["getNode"];
+        /** Get a Node */
+        get: operations["GetNode"];
         put?: never;
         post?: never;
-        /** Delete a node and all its edges */
-        delete: operations["deleteNode"];
+        /**
+         * Delete a Node, and each Edge that points from it
+         * @description If the Node is the Product Node, the Product becomes a deleted Product.
+         */
+        delete: operations["DeleteNode"];
         options?: never;
         head?: never;
-        /** Partially update a node */
-        patch: operations["updateNode"];
+        /** Set or remove the values of Fields of a Node */
+        patch: operations["UpdateNode"];
         trace?: never;
     };
-    "/namespaces/{namespace}/edges": {
+    "/products/{slug}/nodes/{id}/archive": {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /**
+                 * @description The user ID of the user who sends the request, percent-encoded. The
+                 *     server percent-decodes the value (e.g. `%20alice` gives ` alice`).
+                 */
+                "Nodoplex-User-Id": components["parameters"]["UserIdHeader"];
+            };
             path: {
-                /** @description Identifier of the namespace the request operates in: 1 to 256 ASCII letters, digits, hyphens, underscores, colons and periods, with no period at the start or end. Nodoplex attaches no meaning to the value. */
-                namespace: components["parameters"]["Namespace"];
+                /** @description The slug of the Product. */
+                slug: components["parameters"]["Slug"];
+                /** @description The `id` of the Node. */
+                id: components["parameters"]["NodeId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Place the archived mark on a Node */
+        post: operations["ArchiveNode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/products/{slug}/nodes/{id}/unarchive": {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description The user ID of the user who sends the request, percent-encoded. The
+                 *     server percent-decodes the value (e.g. `%20alice` gives ` alice`).
+                 */
+                "Nodoplex-User-Id": components["parameters"]["UserIdHeader"];
+            };
+            path: {
+                /** @description The slug of the Product. */
+                slug: components["parameters"]["Slug"];
+                /** @description The `id` of the Node. */
+                id: components["parameters"]["NodeId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Remove the archived mark from a Node */
+        post: operations["UnarchiveNode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/products/{slug}/nodes/{id}/watch": {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description The user ID of the user who sends the request, percent-encoded. The
+                 *     server percent-decodes the value (e.g. `%20alice` gives ` alice`).
+                 */
+                "Nodoplex-User-Id": components["parameters"]["UserIdHeader"];
+            };
+            path: {
+                /** @description The slug of the Product. */
+                slug: components["parameters"]["Slug"];
+                /** @description The `id` of the Node. */
+                id: components["parameters"]["NodeId"];
             };
             cookie?: never;
         };
         get?: never;
         put?: never;
         /**
-         * Create an edge between two nodes
-         * @description Both nodes must exist in the request's namespace. `BREAKS_DOWN_TO` and `IMPLEMENTED_BY` follow the breakdown hierarchy (vision → goal → feature → requirement → task → output). `DEPENDS_ON` means the source depends on the target; both nodes must have the same type, a node can't depend on itself, and an edge that would close a cycle of `DEPENDS_ON` edges is rejected with 409. Creating a `DEPENDS_ON` edge that already exists is idempotent and returns 201 without creating a second edge.
+         * Add the user of the request to the watchers of a Node
+         * @description The request has no body members. A body, if present, must be `{}`.
          */
-        post: operations["createEdge"];
-        /** Delete an edge between two nodes */
-        delete: operations["deleteEdge"];
+        post: operations["WatchNode"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/namespaces/{namespace}/nodes/{id}/children": {
+    "/products/{slug}/nodes/{id}/unwatch": {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /**
+                 * @description The user ID of the user who sends the request, percent-encoded. The
+                 *     server percent-decodes the value (e.g. `%20alice` gives ` alice`).
+                 */
+                "Nodoplex-User-Id": components["parameters"]["UserIdHeader"];
+            };
             path: {
-                /** @description Identifier of the namespace the request operates in: 1 to 256 ASCII letters, digits, hyphens, underscores, colons and periods, with no period at the start or end. Nodoplex attaches no meaning to the value. */
-                namespace: components["parameters"]["Namespace"];
+                /** @description The slug of the Product. */
+                slug: components["parameters"]["Slug"];
+                /** @description The `id` of the Node. */
                 id: components["parameters"]["NodeId"];
             };
             cookie?: never;
         };
-        /**
-         * Get direct children of a node
-         * @description Follows BREAKS_DOWN_TO and IMPLEMENTED_BY edges only; DEPENDS_ON edges are ignored.
-         */
-        get: operations["getChildren"];
+        get?: never;
         put?: never;
-        post?: never;
+        /**
+         * Remove the user of the request from the watchers of a Node
+         * @description The request has no body members. A body, if present, must be `{}`.
+         */
+        post: operations["UnwatchNode"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/namespaces/{namespace}/nodes/{id}/parents": {
+    "/products/{slug}/nodes/{id}/edges-from": {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /**
+                 * @description The user ID of the user who sends the request, percent-encoded. The
+                 *     server percent-decodes the value (e.g. `%20alice` gives ` alice`).
+                 */
+                "Nodoplex-User-Id": components["parameters"]["UserIdHeader"];
+            };
             path: {
-                /** @description Identifier of the namespace the request operates in: 1 to 256 ASCII letters, digits, hyphens, underscores, colons and periods, with no period at the start or end. Nodoplex attaches no meaning to the value. */
-                namespace: components["parameters"]["Namespace"];
+                /** @description The slug of the Product. */
+                slug: components["parameters"]["Slug"];
+                /** @description The `id` of the Node. */
                 id: components["parameters"]["NodeId"];
             };
             cookie?: never;
         };
-        /**
-         * Get direct parents of a node
-         * @description Follows BREAKS_DOWN_TO and IMPLEMENTED_BY edges only; DEPENDS_ON edges are ignored.
-         */
-        get: operations["getParents"];
+        /** Get the Edges that point from a Node */
+        get: operations["GetEdgesFrom"];
         put?: never;
         post?: never;
         delete?: never;
@@ -120,22 +265,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/namespaces/{namespace}/nodes/{id}/subtree": {
+    "/products/{slug}/nodes/{id}/edges-to": {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /**
+                 * @description The user ID of the user who sends the request, percent-encoded. The
+                 *     server percent-decodes the value (e.g. `%20alice` gives ` alice`).
+                 */
+                "Nodoplex-User-Id": components["parameters"]["UserIdHeader"];
+            };
             path: {
-                /** @description Identifier of the namespace the request operates in: 1 to 256 ASCII letters, digits, hyphens, underscores, colons and periods, with no period at the start or end. Nodoplex attaches no meaning to the value. */
-                namespace: components["parameters"]["Namespace"];
+                /** @description The slug of the Product. */
+                slug: components["parameters"]["Slug"];
+                /** @description The `id` of the Node. */
                 id: components["parameters"]["NodeId"];
             };
             cookie?: never;
         };
-        /**
-         * Get the full descendant tree of a node (recursive)
-         * @description Follows BREAKS_DOWN_TO and IMPLEMENTED_BY edges only; DEPENDS_ON edges are ignored.
-         */
-        get: operations["getSubtree"];
+        /** Get the Edges that point to a Node */
+        get: operations["GetEdgesTo"];
         put?: never;
         post?: never;
         delete?: never;
@@ -144,22 +293,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/namespaces/{namespace}/nodes/{id}/lineage": {
+    "/products/{slug}/next-work": {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /**
+                 * @description The user ID of the user who sends the request, percent-encoded. The
+                 *     server percent-decodes the value (e.g. `%20alice` gives ` alice`).
+                 */
+                "Nodoplex-User-Id": components["parameters"]["UserIdHeader"];
+            };
             path: {
-                /** @description Identifier of the namespace the request operates in: 1 to 256 ASCII letters, digits, hyphens, underscores, colons and periods, with no period at the start or end. Nodoplex attaches no meaning to the value. */
-                namespace: components["parameters"]["Namespace"];
-                id: components["parameters"]["NodeId"];
+                /** @description The slug of the Product. */
+                slug: components["parameters"]["Slug"];
             };
             cookie?: never;
         };
-        /**
-         * Trace ancestors up to the root Vision
-         * @description Follows BREAKS_DOWN_TO and IMPLEMENTED_BY edges only; DEPENDS_ON edges are ignored.
-         */
-        get: operations["getLineage"];
+        /** Get the next available leaf of the Product */
+        get: operations["GetNextWork"];
         put?: never;
         post?: never;
         delete?: never;
@@ -168,22 +319,82 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/namespaces/{namespace}/nodes/{id}/dependencies": {
+    "/products/{slug}/edges": {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /**
+                 * @description The user ID of the user who sends the request, percent-encoded. The
+                 *     server percent-decodes the value (e.g. `%20alice` gives ` alice`).
+                 */
+                "Nodoplex-User-Id": components["parameters"]["UserIdHeader"];
+            };
             path: {
-                /** @description Identifier of the namespace the request operates in: 1 to 256 ASCII letters, digits, hyphens, underscores, colons and periods, with no period at the start or end. Nodoplex attaches no meaning to the value. */
-                namespace: components["parameters"]["Namespace"];
-                id: components["parameters"]["NodeId"];
+                /** @description The slug of the Product. */
+                slug: components["parameters"]["Slug"];
             };
             cookie?: never;
         };
-        /**
-         * Get the nodes this node depends on
-         * @description Targets of the node's outgoing DEPENDS_ON edges.
-         */
-        get: operations["getDependencies"];
+        get?: never;
+        put?: never;
+        /** Create an Edge between 2 Nodes */
+        post: operations["CreateEdge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/products/{slug}/edges/{id}": {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description The user ID of the user who sends the request, percent-encoded. The
+                 *     server percent-decodes the value (e.g. `%20alice` gives ` alice`).
+                 */
+                "Nodoplex-User-Id": components["parameters"]["UserIdHeader"];
+            };
+            path: {
+                /** @description The slug of the Product. */
+                slug: components["parameters"]["Slug"];
+                /** @description The `id` of the Edge. */
+                id: components["parameters"]["EdgeId"];
+            };
+            cookie?: never;
+        };
+        /** Get an Edge */
+        get: operations["GetEdge"];
+        put?: never;
+        post?: never;
+        /** Delete an Edge */
+        delete: operations["DeleteEdge"];
+        options?: never;
+        head?: never;
+        /** Set the priority of a Hierarchical Edge */
+        patch: operations["UpdateEdge"];
+        trace?: never;
+    };
+    "/products/{slug}/edges/{id}/head": {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description The user ID of the user who sends the request, percent-encoded. The
+                 *     server percent-decodes the value (e.g. `%20alice` gives ` alice`).
+                 */
+                "Nodoplex-User-Id": components["parameters"]["UserIdHeader"];
+            };
+            path: {
+                /** @description The slug of the Product. */
+                slug: components["parameters"]["Slug"];
+                /** @description The `id` of the Edge. */
+                id: components["parameters"]["EdgeId"];
+            };
+            cookie?: never;
+        };
+        /** Get the Head Node of an Edge */
+        get: operations["GetHeadNode"];
         put?: never;
         post?: never;
         delete?: never;
@@ -192,22 +403,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/namespaces/{namespace}/nodes/{id}/dependents": {
+    "/products/{slug}/edges/{id}/tail": {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /**
+                 * @description The user ID of the user who sends the request, percent-encoded. The
+                 *     server percent-decodes the value (e.g. `%20alice` gives ` alice`).
+                 */
+                "Nodoplex-User-Id": components["parameters"]["UserIdHeader"];
+            };
             path: {
-                /** @description Identifier of the namespace the request operates in: 1 to 256 ASCII letters, digits, hyphens, underscores, colons and periods, with no period at the start or end. Nodoplex attaches no meaning to the value. */
-                namespace: components["parameters"]["Namespace"];
-                id: components["parameters"]["NodeId"];
+                /** @description The slug of the Product. */
+                slug: components["parameters"]["Slug"];
+                /** @description The `id` of the Edge. */
+                id: components["parameters"]["EdgeId"];
             };
             cookie?: never;
         };
-        /**
-         * Get the nodes that depend on this node
-         * @description Sources of the node's incoming DEPENDS_ON edges.
-         */
-        get: operations["getDependents"];
+        /** Get the Tail Node of an Edge */
+        get: operations["GetTailNode"];
         put?: never;
         post?: never;
         delete?: never;
@@ -216,21 +431,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/namespaces/{namespace}/subscribe": {
+    "/products/{slug}/latest-change-id": {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /**
+                 * @description The user ID of the user who sends the request, percent-encoded. The
+                 *     server percent-decodes the value (e.g. `%20alice` gives ` alice`).
+                 */
+                "Nodoplex-User-Id": components["parameters"]["UserIdHeader"];
+            };
             path: {
-                /** @description Identifier of the namespace the request operates in: 1 to 256 ASCII letters, digits, hyphens, underscores, colons and periods, with no period at the start or end. Nodoplex attaches no meaning to the value. */
-                namespace: components["parameters"]["Namespace"];
+                /** @description The slug of the Product. */
+                slug: components["parameters"]["Slug"];
             };
             cookie?: never;
         };
-        /**
-         * SSE stream of node changes
-         * @description Server-Sent Events stream of node changes in the namespace, filtered by node type(s). If no type param is provided, all changes in the namespace are streamed. Each event includes a changeId that clients can use to resume via the /changes endpoint.
-         */
-        get: operations["subscribe"];
+        /** Get the latest Change ID of the Product */
+        get: operations["GetLatestChangeId"];
         put?: never;
         post?: never;
         delete?: never;
@@ -239,21 +457,111 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/namespaces/{namespace}/changes": {
+    "/products/{slug}/poll": {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description The user ID of the user who sends the request, percent-encoded. The
+                 *     server percent-decodes the value (e.g. `%20alice` gives ` alice`).
+                 */
+                "Nodoplex-User-Id": components["parameters"]["UserIdHeader"];
+            };
+            path: {
+                /** @description The slug of the Product. */
+                slug: components["parameters"]["Slug"];
+            };
+            cookie?: never;
+        };
+        /** Get the Change Entries after a Change ID that match the filter groups */
+        get: operations["Poll"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/products/{slug}/subscribe": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                /** @description Identifier of the namespace the request operates in: 1 to 256 ASCII letters, digits, hyphens, underscores, colons and periods, with no period at the start or end. Nodoplex attaches no meaning to the value. */
-                namespace: components["parameters"]["Namespace"];
+                /** @description The slug of the Product. */
+                slug: components["parameters"]["Slug"];
             };
             cookie?: never;
         };
         /**
-         * Fetch persisted changes since a given changeId
-         * @description Returns a paginated list of change entries ordered by sequence. Clients that missed SSE events can catch up by polling from their last known changeId.
+         * Open a subscription that pushes each new Change Entry that matches the filter groups
+         * @description A browser `EventSource` can't set request headers, so it can give the
+         *     user ID in `userId`, and each other input in the query. When an
+         *     `EventSource` connects again, it sends `Last-Event-ID`.
+         *
+         *     To end the subscription, the client closes the connection.
          */
-        get: operations["listChanges"];
+        get: operations["Subscribe"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/livez": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Liveness probe
+         * @description The server ignores the query.
+         */
+        get: operations["Livez"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/startupz": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Startup probe
+         * @description The server ignores the query.
+         */
+        get: operations["Startupz"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/readyz": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Readiness probe
+         * @description The server ignores the query.
+         */
+        get: operations["Readyz"];
         put?: never;
         post?: never;
         delete?: never;
@@ -266,264 +574,351 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * @description The Type of a Node. The Parent of a Node must have the Type just before
+         *     the Type of the Node in this list. A `product` Node has no Parent.
+         * @enum {string}
+         */
+        NodeType: "product" | "vision" | "goal" | "feature" | "requirement" | "task" | "subtask";
         /** @enum {string} */
-        NodeType: "vision" | "goal" | "feature" | "requirement" | "task" | "output";
+        EdgeKind: "hierarchical" | "dependency";
         /** @enum {string} */
-        TaskStatus: "backlog" | "in_progress" | "done" | "blocked";
-        /** @enum {string} */
-        EdgeType: "BREAKS_DOWN_TO" | "IMPLEMENTED_BY" | "DEPENDS_ON";
-        /** @enum {string} */
-        ChangeAction: "created" | "updated" | "deleted";
-        Error: {
-            message: string;
-        };
-        Vision: {
-            /** Format: uuid */
-            id: string;
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "vision";
+        Status: "not_started" | "in_progress" | "done";
+        /** @description A user ID. */
+        UserId: string;
+        /**
+         * @description 3 or more labels, with `.` between each label and the next
+         *     (e.g. `com.example.language-app`). Each label has from 1 to 63
+         *     lowercase ASCII letters, ASCII digits, or `-`, and doesn't start or end
+         *     with `-`.
+         */
+        Slug: string;
+        NodeIdList: string[];
+        /** @description Each Field of the Node that has a value. Only a Product Node has `slug`. */
+        Fields: {
+            product: components["schemas"]["Slug"];
             title: string;
             description?: string;
+            outputs: components["schemas"]["Output"][];
+            status: components["schemas"]["Status"];
+            assignee?: components["schemas"]["UserId"];
+            slug?: components["schemas"]["Slug"];
         };
-        Goal: {
-            /** Format: uuid */
-            id: string;
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "goal";
+        /**
+         * @description The Fields of a new Node. If absent, `outputs` is `[]` and `status` is
+         *     `not_started`. The server sets `product` and `slug`.
+         */
+        NewFields: {
             title: string;
-            description?: string;
-            /**
-             * Format: date
-             * @description Target completion date for the goal (YYYY-MM-DD)
-             */
-            targetDate?: string;
+            description?: string | null;
+            outputs?: components["schemas"]["Output"][];
+            status?: components["schemas"]["Status"];
+            assignee?: string | null;
         };
-        Feature: {
-            /** Format: uuid */
-            id: string;
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "feature";
-            title: string;
-            description?: string;
-            /** @description Lower number = higher priority */
-            priority?: number;
-        };
-        Requirement: {
-            /** Format: uuid */
-            id: string;
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "requirement";
-            title: string;
-            description?: string;
-            acceptanceCriteria?: string;
-        };
-        Task: {
-            /** Format: uuid */
-            id: string;
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "task";
-            title: string;
-            description?: string;
-            status: components["schemas"]["TaskStatus"];
-        };
-        /** @description Something a task produced, such as a Git branch, a document or a deployment. Attach it to its task with an `IMPLEMENTED_BY` edge from the task. Nodoplex stores `outputType` and `payload` without interpreting them. */
-        Output: {
-            /** Format: uuid */
-            id: string;
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "output";
-            /** @description Kind of output, chosen by the client, for example `git`. Nodoplex doesn't interpret it, but `git` has a documented payload shape (see GitOutputPayload). */
-            outputType: string;
-            /** @description What the output is */
-            description?: string;
-            payload?: components["schemas"]["OutputPayload"];
-        };
-        /** @description Any JSON object. Nodoplex stores it and returns it unchanged, without interpreting or validating it. For `outputType: git`, use the shape of GitOutputPayload. */
-        OutputPayload: {
-            [key: string]: unknown;
-        };
-        /** @description Documented payload shape for an output with `outputType: git`. Nodoplex doesn't validate payloads against it. */
-        GitOutputPayload: {
-            /** @description Git remote URL, for example https://github.com/d4nyll/nodoplex.git */
-            repository?: string;
-            /** @description Git ref the work started from, for example `main` */
-            baseRef?: string;
-            /** @description Git ref that holds the work, for example a branch name or a commit SHA */
-            currentRef?: string;
-        };
-        Node: components["schemas"]["Vision"] | components["schemas"]["Goal"] | components["schemas"]["Feature"] | components["schemas"]["Requirement"] | components["schemas"]["Task"] | components["schemas"]["Output"];
-        NodeArray: {
-            nodes: components["schemas"]["Node"][];
-        };
-        NodeList: {
-            nodes: components["schemas"]["Node"][];
-            /** @description Total number of matching nodes */
-            total: number;
-        };
-        NodeWithRelationships: {
-            node: components["schemas"]["Node"];
-            parents: components["schemas"]["Node"][];
-            children: components["schemas"]["Node"][];
-        };
-        TreeNode: {
-            node: components["schemas"]["Node"];
-            children: components["schemas"]["TreeNode"][];
-        };
-        CreateNodeRequest: components["schemas"]["CreateVision"] | components["schemas"]["CreateGoal"] | components["schemas"]["CreateFeature"] | components["schemas"]["CreateRequirement"] | components["schemas"]["CreateTask"] | components["schemas"]["CreateOutput"];
-        CreateVision: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "vision";
-            title: string;
-            description?: string;
-        };
-        CreateGoal: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "goal";
-            title: string;
-            description?: string;
-            /**
-             * Format: date
-             * @description Target completion date for the goal (YYYY-MM-DD)
-             */
-            targetDate?: string;
-        };
-        CreateFeature: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "feature";
-            title: string;
-            description?: string;
-            priority?: number;
-        };
-        CreateRequirement: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "requirement";
-            title: string;
-            description?: string;
-            acceptanceCriteria?: string;
-        };
-        CreateTask: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "task";
-            title: string;
-            description?: string;
-            status: components["schemas"]["TaskStatus"];
-        };
-        CreateOutput: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "output";
-            /** @description Kind of output, chosen by the client, for example `git`. Nodoplex doesn't interpret it, but `git` has a documented payload shape (see GitOutputPayload). */
-            outputType: string;
-            description?: string;
-            payload?: components["schemas"]["OutputPayload"];
-        };
-        /** @description Fields to change. `outputType` and `payload` only apply to Output nodes, and `payload` replaces the whole stored payload. */
-        UpdateNodeRequest: {
+        /**
+         * @description The Fields to change. A Field with a value sets that value. A Field
+         *     with `null` removes its value. Each other Field keeps its value. Only a
+         *     leaf can take `status`.
+         */
+        FieldUpdates: {
             title?: string;
-            description?: string;
-            /** @description Only applicable for Feature nodes */
-            priority?: number;
-            /** @description Only applicable for Requirement nodes */
-            acceptanceCriteria?: string;
-            status?: components["schemas"]["TaskStatus"];
+            description?: string | null;
+            outputs?: components["schemas"]["Output"][];
+            status?: components["schemas"]["Status"];
+            assignee?: string | null;
+        };
+        /** @description A result of the work that a Node represents (e.g. a Git branch, a Slack message). */
+        Output: {
+            /** @description The kind of result (e.g. `git_branch`). */
+            outputType: string;
+            title?: string;
+            /** @description The details of the result. The server returns it as the client gave it. */
+            payload?: {
+                [key: string]: unknown;
+            };
+        };
+        Node: {
+            /** Format: uuid */
+            id: string;
+            type: components["schemas"]["NodeType"];
             /**
-             * Format: date
-             * @description Only applicable for Goal nodes (YYYY-MM-DD)
+             * Format: int64
+             * @description The Change ID of the newest Change Entry that holds the creation or an update of the Node.
              */
-            targetDate?: string;
-            outputType?: string;
-            payload?: components["schemas"]["OutputPayload"];
+            version: number;
+            fields: components["schemas"]["Fields"];
+            /** @description The user ID of each watcher, one time each, in code point order. */
+            watchers: components["schemas"]["UserId"][];
+            /** @description `true` if the Node carries the archived mark. */
+            archivedMark: boolean;
+            /** @description `true` if the Node carries the archived mark, or if it has a Parent and each of its Parents is archived. */
+            archived: boolean;
         };
         Edge: {
             /** Format: uuid */
-            sourceId: string;
-            /** Format: uuid */
-            targetId: string;
-            type: components["schemas"]["EdgeType"];
+            id: string;
+            kind: components["schemas"]["EdgeKind"];
+            /**
+             * Format: uuid
+             * @description The `id` of the Tail Node, which is the Child of a Hierarchical Edge, or the Dependent of a Dependency Edge.
+             */
+            tailId: string;
+            /**
+             * Format: uuid
+             * @description The `id` of the Head Node, which is the Parent of a Hierarchical Edge, or the Prerequisite of a Dependency Edge.
+             */
+            headId: string;
+            /**
+             * Format: int64
+             * @description The priority of a Hierarchical Edge. A lower number means a higher priority. Absent from a Dependency Edge.
+             */
+            priority?: number;
         };
-        CreateEdgeRequest: {
-            /** Format: uuid */
-            sourceId: string;
-            /** Format: uuid */
-            targetId: string;
-            type: components["schemas"]["EdgeType"];
-        };
-        DeleteEdgeRequest: {
-            /** Format: uuid */
-            sourceId: string;
-            /** Format: uuid */
-            targetId: string;
-            type: components["schemas"]["EdgeType"];
+        /** @description One Parent of a new Node. */
+        ParentRef: {
+            /**
+             * Format: uuid
+             * @description The `id` of the Parent.
+             */
+            id: string;
+            /**
+             * Format: int64
+             * @description The priority of the new Hierarchical Edge. If absent, 1 more than the largest priority of the other Hierarchical Edges to the Parent, or 10 if there are none.
+             */
+            priority?: number;
         };
         ChangeEntry: {
             /** Format: int64 */
             changeId: number;
-            action: components["schemas"]["ChangeAction"];
-            nodeType: components["schemas"]["NodeType"];
-            /** Format: uuid */
-            nodeId: string;
-            node?: components["schemas"]["Node"];
-            previous?: components["schemas"]["Node"];
-            /** Format: date-time */
-            timestamp: string;
+            /**
+             * Format: date-time
+             * @description The time at which the write took effect.
+             */
+            time: string;
+            userId: components["schemas"]["UserId"];
+            /** @description The changes of the write, in any order. */
+            changes: components["schemas"]["Change"][];
         };
-        ChangeList: {
-            changes: components["schemas"]["ChangeEntry"][];
+        Change: {
+            /** @enum {string} */
+            kind: "creation" | "update" | "deletion";
+            /**
+             * @description `node` for a change to a Node, or `edge` for a change to an Edge.
+             * @enum {string}
+             */
+            entity: "node" | "edge";
+            /** @description The Node or the Edge before the write, as `entity` gives. Absent if `kind` is `creation`. */
+            before?: components["schemas"]["Node"] | components["schemas"]["Edge"];
+            /** @description The Node or the Edge after the write, as `entity` gives. Absent if `kind` is `deletion`. */
+            after?: components["schemas"]["Node"] | components["schemas"]["Edge"];
+        };
+        /**
+         * @description One filter group of a poll or a subscription. Each member is one
+         *     filter, and a change matches the group if it matches each filter. If
+         *     `archived` is absent, the group uses `{"check":"either","values":[false]}`.
+         */
+        FilterGroup: {
+            type?: components["schemas"]["NodeType"][];
+            /** @description `null` matches a Node that has no watchers. */
+            watcher?: (string | null)[];
+            archived?: components["schemas"]["BooleanStateFilter"];
+            status?: components["schemas"]["StatusStateFilter"];
+            assignee?: components["schemas"]["AssigneeStateFilter"];
+        };
+        /**
+         * @description Which Node the server checks: the Node before the change (`before`),
+         *     after the change (`after`), at both times (`both`), or at either time
+         *     (`either`).
+         * @enum {string}
+         */
+        StateFilterCheck: "before" | "after" | "both" | "either";
+        /**
+         * @description A StateFilter of booleans. Give either `values` alone, or
+         *     `beforeValues` and `afterValues` together. Give `beforeValues` and
+         *     `afterValues` only if `check` is `both` or `either`.
+         */
+        BooleanStateFilter: {
+            check: components["schemas"]["StateFilterCheck"];
+            values?: boolean[];
+            beforeValues?: boolean[];
+            afterValues?: boolean[];
+        };
+        /**
+         * @description A StateFilter of statuses. Give either `values` alone, or
+         *     `beforeValues` and `afterValues` together. Give `beforeValues` and
+         *     `afterValues` only if `check` is `both` or `either`.
+         */
+        StatusStateFilter: {
+            check: components["schemas"]["StateFilterCheck"];
+            values?: components["schemas"]["Status"][];
+            beforeValues?: components["schemas"]["Status"][];
+            afterValues?: components["schemas"]["Status"][];
+        };
+        /**
+         * @description A StateFilter of user IDs. `null` matches a Node that has no assignee.
+         *     Give either `values` alone, or `beforeValues` and `afterValues`
+         *     together. Give `beforeValues` and `afterValues` only if `check` is
+         *     `both` or `either`.
+         */
+        AssigneeStateFilter: {
+            check: components["schemas"]["StateFilterCheck"];
+            values?: (string | null)[];
+            beforeValues?: (string | null)[];
+            afterValues?: (string | null)[];
+        };
+        CreateProductRequest: {
+            fields: components["schemas"]["NewFields"];
+        };
+        /**
+         * @description `type` can be any Type except `product`. Each value of `parents` must
+         *     have a different `id`. A `vision` has exactly 1 Parent.
+         */
+        CreateNodeRequest: {
+            type: components["schemas"]["NodeType"];
+            parents: components["schemas"]["ParentRef"][];
+            fields: components["schemas"]["NewFields"];
+        };
+        UpdateNodeRequest: {
             /**
              * Format: int64
-             * @description The changeId of the last entry in the list. Use as the `since` parameter in the next request for cursor-based pagination.
+             * @description The version of the Node that the client last read. Required if
+             *     `fields` names a tracked Field. Each Field of this API is tracked.
              */
-            nextSince?: number;
+            version?: number;
+            fields: components["schemas"]["FieldUpdates"];
         };
+        /** @description The body of `ArchiveNode` and of `UnarchiveNode`. */
+        ArchiveNodeRequest: {
+            /**
+             * Format: int64
+             * @description The version of the Node that the client last read.
+             */
+            version: number;
+        };
+        CreateEdgeRequest: {
+            kind: components["schemas"]["EdgeKind"];
+            /** Format: uuid */
+            tailId: string;
+            /** Format: uuid */
+            headId: string;
+            /**
+             * Format: int64
+             * @description Only for a Hierarchical Edge. If absent, 1 more than the largest priority of the other Hierarchical Edges to the Head Node, or 10 if there are none.
+             */
+            priority?: number;
+            /**
+             * Format: int64
+             * @description The version of the Tail Node that the client last read.
+             */
+            version: number;
+        };
+        UpdateEdgeRequest: {
+            /** Format: int64 */
+            priority: number;
+            /**
+             * Format: int64
+             * @description The version of the Tail Node that the client last read.
+             */
+            version: number;
+        };
+        NodePage: {
+            nodes: components["schemas"]["Node"][];
+            /**
+             * Format: int64
+             * @description The sort key of the last Node in `nodes`. Absent if `nodes` is empty.
+             */
+            lastKey?: number;
+        };
+        ProductList: {
+            products: components["schemas"]["Node"][];
+        };
+        EdgeList: {
+            /** @description In id order. */
+            edges: components["schemas"]["Edge"][];
+        };
+        NextWork: {
+            node?: components["schemas"]["Node"];
+        };
+        ChangePage: {
+            /** @description In ascending order of Change ID. */
+            changeEntries: components["schemas"]["ChangeEntry"][];
+            /**
+             * Format: int64
+             * @description The latest Change ID of the Product, from the same state as `changeEntries`.
+             */
+            latestChangeId: number;
+        };
+        LatestChangeId: {
+            /** Format: int64 */
+            latestChangeId: number;
+        };
+        Error: {
+            code: components["schemas"]["ErrorCode"];
+            /** @description A description of the refusal for a person to read. */
+            message: string;
+        };
+        /**
+         * @description The identifier of a refusal. Each `code` has one status:
+         *
+         *     | `code`                   | Status | Condition |
+         *     | ------------------------ | ------ | --------- |
+         *     | `invalid_request`        | 400    | the request isn't valid |
+         *     | `not_found`              | 404    | the Product, the Node, or the Edge doesn't exist, or the read leaves it out because it is archived. Also, the path matches no operation |
+         *     | `method_not_allowed`     | 405    | the path matches an operation, but not with the method of the request |
+         *     | `slug_taken`             | 409    | a Product that exists, or a deleted Product, has the slug |
+         *     | `invalid_reference`      | 409    | an `id` in the input is the `id` of no Node in the Product, or of a Node that can't be the Parent |
+         *     | `already_connected`      | 409    | an Edge already connects the 2 Nodes |
+         *     | `cycle`                  | 409    | the new Edge would form a cycle |
+         *     | `parent_required`        | 409    | the Edge is the only Hierarchical Edge that points from its Tail Node |
+         *     | `has_incoming_edges`     | 409    | an Edge points to the Node |
+         *     | `version_conflict`       | 409    | the version of the Node isn't the version in the input          |
+         *     | `status_is_derived`      | 409    | the input sets the status of a Node that isn't a leaf |
+         *     | `done_leaf_blocked`      | 409    | after the write, a leaf whose status is `done` would be blocked |
+         *     | `priority_out_of_range`  | 409    | the largest priority of the other Hierarchical Edges to the Parent is 2^63 - 1 |
+         *     | `changefeed_disabled`    | 409    | the server doesn't expose the Changefeed |
+         *     | `change_out_of_range`    | 409    | the start Change ID is higher than the latest Change ID of the Product |
+         *     | `change_entries_deleted` | 409    | the server has deleted a Change Entry after the start Change ID, or after the position of the subscription |
+         *     | `unavailable`            | 503    | a health check fails |
+         *     | `internal_error`         | 500    | the server can't complete the operation for a reason that has no other `code` |
+         * @enum {string}
+         */
+        ErrorCode: "invalid_request" | "not_found" | "method_not_allowed" | "slug_taken" | "invalid_reference" | "already_connected" | "cycle" | "parent_required" | "has_incoming_edges" | "version_conflict" | "status_is_derived" | "done_leaf_blocked" | "priority_out_of_range" | "changefeed_disabled" | "change_out_of_range" | "change_entries_deleted" | "unavailable" | "internal_error";
     };
     responses: {
-        /** @description Invalid request */
-        BadRequest: {
+        /** @description `invalid_request` */
+        InvalidRequest: {
             headers: {
+                "Nodoplex-Error-Code": components["headers"]["NodoplexErrorCode"];
                 [name: string]: unknown;
             };
             content: {
                 "application/json": components["schemas"]["Error"];
             };
         };
-        /** @description Resource not found */
+        /** @description `not_found` */
         NotFound: {
             headers: {
+                "Nodoplex-Error-Code": components["headers"]["NodoplexErrorCode"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description `unavailable` */
+        Unavailable: {
+            headers: {
+                "Nodoplex-Error-Code": components["headers"]["NodoplexErrorCode"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description `internal_error` */
+        InternalError: {
+            headers: {
+                "Nodoplex-Error-Code": components["headers"]["NodoplexErrorCode"];
                 [name: string]: unknown;
             };
             content: {
@@ -532,55 +927,193 @@ export interface components {
         };
     };
     parameters: {
-        /** @description Identifier of the namespace the request operates in: 1 to 256 ASCII letters, digits, hyphens, underscores, colons and periods, with no period at the start or end. Nodoplex attaches no meaning to the value. */
-        Namespace: string;
+        /** @description The slug of the Product. */
+        Slug: components["schemas"]["Slug"];
+        /** @description The `id` of the Node. */
         NodeId: string;
+        /** @description The `id` of the Edge. */
+        EdgeId: string;
+        /**
+         * @description The user ID of the user who sends the request, percent-encoded. The
+         *     server percent-decodes the value (e.g. `%20alice` gives ` alice`).
+         */
+        UserIdHeader: string;
+        /** @description If `true`, the read includes archived Nodes and their Edges. */
+        IncludeArchived: boolean;
+        /** @description The version of the Node that the client last read. For an Edge, the version of its Tail Node. */
+        Version: number;
+        /**
+         * @description One parameter that holds the filter groups as a JSON text
+         *     (e.g. `[{"type":["task"]}]` before percent-encoding). A Change Entry
+         *     matches if at least one of its changes matches at least one group. If
+         *     absent or empty, one group that holds only the default `archived`
+         *     filter.
+         */
+        FilterGroups: string;
     };
     requestBodies: never;
-    headers: never;
+    headers: {
+        /** @description The `code` of the refusal. */
+        NodoplexErrorCode: components["schemas"]["ErrorCode"];
+    };
     pathItems: never;
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    listNodes: {
+    ListProducts: {
         parameters: {
             query?: {
-                type?: components["schemas"]["NodeType"];
-                /** @description Filter tasks by status */
-                status?: components["schemas"]["TaskStatus"];
-                /** @description Full-text search on title and description */
-                search?: string;
-                offset?: number;
-                limit?: number;
+                /** @description Keep each Product Node whose `archived` is one of these values. */
+                archived?: boolean[];
             };
-            header?: never;
-            path: {
-                /** @description Identifier of the namespace the request operates in: 1 to 256 ASCII letters, digits, hyphens, underscores, colons and periods, with no period at the start or end. Nodoplex attaches no meaning to the value. */
-                namespace: components["parameters"]["Namespace"];
+            header: {
+                /**
+                 * @description The user ID of the user who sends the request, percent-encoded. The
+                 *     server percent-decodes the value (e.g. `%20alice` gives ` alice`).
+                 */
+                "Nodoplex-User-Id": components["parameters"]["UserIdHeader"];
             };
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description List of nodes */
+            /** @description The Product Nodes */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["NodeList"];
+                    "application/json": components["schemas"]["ProductList"];
                 };
             };
-            400: components["responses"]["BadRequest"];
+            400: components["responses"]["InvalidRequest"];
+            500: components["responses"]["InternalError"];
         };
     };
-    createNode: {
+    CreateProduct: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /**
+                 * @description The user ID of the user who sends the request, percent-encoded. The
+                 *     server percent-decodes the value (e.g. `%20alice` gives ` alice`).
+                 */
+                "Nodoplex-User-Id": components["parameters"]["UserIdHeader"];
+            };
             path: {
-                /** @description Identifier of the namespace the request operates in: 1 to 256 ASCII letters, digits, hyphens, underscores, colons and periods, with no period at the start or end. Nodoplex attaches no meaning to the value. */
-                namespace: components["parameters"]["Namespace"];
+                /** @description The slug of the Product. */
+                slug: components["parameters"]["Slug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateProductRequest"];
+            };
+        };
+        responses: {
+            /** @description The new Product Node */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Node"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            /** @description `slug_taken` or `done_leaf_blocked` */
+            409: {
+                headers: {
+                    "Nodoplex-Error-Code": components["headers"]["NodoplexErrorCode"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            500: components["responses"]["InternalError"];
+        };
+    };
+    ListNodes: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Matches a Node whose `title` or `description` contains this text,
+                 *     ignoring case (e.g. `auth` matches "OAuth login").
+                 */
+                search?: string;
+                type?: components["schemas"]["NodeType"][];
+                status?: components["schemas"]["Status"][];
+                /** @description The empty text matches a Node that has no assignee. */
+                assignee?: string[];
+                /** @description The empty text matches a Node that has no watchers. */
+                watcher?: string[];
+                archived?: boolean[];
+                blocked?: boolean[];
+                childrenOf?: components["schemas"]["NodeIdList"];
+                descendantsOf?: components["schemas"]["NodeIdList"];
+                parentsOf?: components["schemas"]["NodeIdList"];
+                ancestorsOf?: components["schemas"]["NodeIdList"];
+                dependentsOf?: components["schemas"]["NodeIdList"];
+                prerequisitesOf?: components["schemas"]["NodeIdList"];
+                /**
+                 * @description `lastUpdated` sorts by the version of the Node. `priority` sorts by
+                 *     the priority of the Hierarchical Edge to the Node that `childrenOf`
+                 *     names, and needs exactly 1 value of `childrenOf`.
+                 */
+                sort?: "lastUpdated" | "priority";
+                /** @description Only with the sort `lastUpdated`. If absent, `descending`. */
+                direction?: "descending" | "ascending";
+                /** @description The `lastKey` of the previous page. Give it together with `startAfterId`. */
+                startAfterKey?: number;
+                /** @description The `id` of the last Node of the previous page. Give it together with `startAfterKey`. */
+                startAfterId?: string;
+                limit?: number;
+            };
+            header: {
+                /**
+                 * @description The user ID of the user who sends the request, percent-encoded. The
+                 *     server percent-decodes the value (e.g. `%20alice` gives ` alice`).
+                 */
+                "Nodoplex-User-Id": components["parameters"]["UserIdHeader"];
+            };
+            path: {
+                /** @description The slug of the Product. */
+                slug: components["parameters"]["Slug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of Nodes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NodePage"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    CreateNode: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description The user ID of the user who sends the request, percent-encoded. The
+                 *     server percent-decodes the value (e.g. `%20alice` gives ` alice`).
+                 */
+                "Nodoplex-User-Id": components["parameters"]["UserIdHeader"];
+            };
+            path: {
+                /** @description The slug of the Product. */
+                slug: components["parameters"]["Slug"];
             };
             cookie?: never;
         };
@@ -590,7 +1123,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Node created */
+            /** @description The new Node */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -599,66 +1132,117 @@ export interface operations {
                     "application/json": components["schemas"]["Node"];
                 };
             };
-            400: components["responses"]["BadRequest"];
+            400: components["responses"]["InvalidRequest"];
+            404: components["responses"]["NotFound"];
+            /** @description `invalid_reference`, `priority_out_of_range`, or `done_leaf_blocked` */
+            409: {
+                headers: {
+                    "Nodoplex-Error-Code": components["headers"]["NodoplexErrorCode"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            500: components["responses"]["InternalError"];
         };
     };
-    getNode: {
+    GetNode: {
         parameters: {
-            query?: never;
-            header?: never;
+            query?: {
+                /** @description If `true`, the read includes archived Nodes and their Edges. */
+                includeArchived?: components["parameters"]["IncludeArchived"];
+            };
+            header: {
+                /**
+                 * @description The user ID of the user who sends the request, percent-encoded. The
+                 *     server percent-decodes the value (e.g. `%20alice` gives ` alice`).
+                 */
+                "Nodoplex-User-Id": components["parameters"]["UserIdHeader"];
+            };
             path: {
-                /** @description Identifier of the namespace the request operates in: 1 to 256 ASCII letters, digits, hyphens, underscores, colons and periods, with no period at the start or end. Nodoplex attaches no meaning to the value. */
-                namespace: components["parameters"]["Namespace"];
+                /** @description The slug of the Product. */
+                slug: components["parameters"]["Slug"];
+                /** @description The `id` of the Node. */
                 id: components["parameters"]["NodeId"];
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Node with relationships */
+            /** @description The Node */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["NodeWithRelationships"];
+                    "application/json": components["schemas"]["Node"];
                 };
             };
-            400: components["responses"]["BadRequest"];
+            400: components["responses"]["InvalidRequest"];
             404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
         };
     };
-    deleteNode: {
+    DeleteNode: {
         parameters: {
-            query?: never;
-            header?: never;
+            query: {
+                /** @description The version of the Node that the client last read. For an Edge, the version of its Tail Node. */
+                version: components["parameters"]["Version"];
+            };
+            header: {
+                /**
+                 * @description The user ID of the user who sends the request, percent-encoded. The
+                 *     server percent-decodes the value (e.g. `%20alice` gives ` alice`).
+                 */
+                "Nodoplex-User-Id": components["parameters"]["UserIdHeader"];
+            };
             path: {
-                /** @description Identifier of the namespace the request operates in: 1 to 256 ASCII letters, digits, hyphens, underscores, colons and periods, with no period at the start or end. Nodoplex attaches no meaning to the value. */
-                namespace: components["parameters"]["Namespace"];
+                /** @description The slug of the Product. */
+                slug: components["parameters"]["Slug"];
+                /** @description The `id` of the Node. */
                 id: components["parameters"]["NodeId"];
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Node deleted */
+            /** @description The Node is deleted */
             204: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            400: components["responses"]["BadRequest"];
+            400: components["responses"]["InvalidRequest"];
             404: components["responses"]["NotFound"];
+            /** @description `version_conflict`, `has_incoming_edges`, or `done_leaf_blocked` */
+            409: {
+                headers: {
+                    "Nodoplex-Error-Code": components["headers"]["NodoplexErrorCode"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            500: components["responses"]["InternalError"];
         };
     };
-    updateNode: {
+    UpdateNode: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /**
+                 * @description The user ID of the user who sends the request, percent-encoded. The
+                 *     server percent-decodes the value (e.g. `%20alice` gives ` alice`).
+                 */
+                "Nodoplex-User-Id": components["parameters"]["UserIdHeader"];
+            };
             path: {
-                /** @description Identifier of the namespace the request operates in: 1 to 256 ASCII letters, digits, hyphens, underscores, colons and periods, with no period at the start or end. Nodoplex attaches no meaning to the value. */
-                namespace: components["parameters"]["Namespace"];
+                /** @description The slug of the Product. */
+                slug: components["parameters"]["Slug"];
+                /** @description The `id` of the Node. */
                 id: components["parameters"]["NodeId"];
             };
             cookie?: never;
@@ -669,7 +1253,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Updated node */
+            /** @description The Node */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -678,17 +1262,304 @@ export interface operations {
                     "application/json": components["schemas"]["Node"];
                 };
             };
-            400: components["responses"]["BadRequest"];
+            400: components["responses"]["InvalidRequest"];
             404: components["responses"]["NotFound"];
+            /** @description `version_conflict`, `status_is_derived`, or `done_leaf_blocked` */
+            409: {
+                headers: {
+                    "Nodoplex-Error-Code": components["headers"]["NodoplexErrorCode"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            500: components["responses"]["InternalError"];
         };
     };
-    createEdge: {
+    ArchiveNode: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /**
+                 * @description The user ID of the user who sends the request, percent-encoded. The
+                 *     server percent-decodes the value (e.g. `%20alice` gives ` alice`).
+                 */
+                "Nodoplex-User-Id": components["parameters"]["UserIdHeader"];
+            };
             path: {
-                /** @description Identifier of the namespace the request operates in: 1 to 256 ASCII letters, digits, hyphens, underscores, colons and periods, with no period at the start or end. Nodoplex attaches no meaning to the value. */
-                namespace: components["parameters"]["Namespace"];
+                /** @description The slug of the Product. */
+                slug: components["parameters"]["Slug"];
+                /** @description The `id` of the Node. */
+                id: components["parameters"]["NodeId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArchiveNodeRequest"];
+            };
+        };
+        responses: {
+            /** @description The Node */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Node"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            404: components["responses"]["NotFound"];
+            /** @description `version_conflict` or `done_leaf_blocked` */
+            409: {
+                headers: {
+                    "Nodoplex-Error-Code": components["headers"]["NodoplexErrorCode"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            500: components["responses"]["InternalError"];
+        };
+    };
+    UnarchiveNode: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description The user ID of the user who sends the request, percent-encoded. The
+                 *     server percent-decodes the value (e.g. `%20alice` gives ` alice`).
+                 */
+                "Nodoplex-User-Id": components["parameters"]["UserIdHeader"];
+            };
+            path: {
+                /** @description The slug of the Product. */
+                slug: components["parameters"]["Slug"];
+                /** @description The `id` of the Node. */
+                id: components["parameters"]["NodeId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArchiveNodeRequest"];
+            };
+        };
+        responses: {
+            /** @description The Node */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Node"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            404: components["responses"]["NotFound"];
+            /** @description `version_conflict` or `done_leaf_blocked` */
+            409: {
+                headers: {
+                    "Nodoplex-Error-Code": components["headers"]["NodoplexErrorCode"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            500: components["responses"]["InternalError"];
+        };
+    };
+    WatchNode: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description The user ID of the user who sends the request, percent-encoded. The
+                 *     server percent-decodes the value (e.g. `%20alice` gives ` alice`).
+                 */
+                "Nodoplex-User-Id": components["parameters"]["UserIdHeader"];
+            };
+            path: {
+                /** @description The slug of the Product. */
+                slug: components["parameters"]["Slug"];
+                /** @description The `id` of the Node. */
+                id: components["parameters"]["NodeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Node */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Node"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    UnwatchNode: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description The user ID of the user who sends the request, percent-encoded. The
+                 *     server percent-decodes the value (e.g. `%20alice` gives ` alice`).
+                 */
+                "Nodoplex-User-Id": components["parameters"]["UserIdHeader"];
+            };
+            path: {
+                /** @description The slug of the Product. */
+                slug: components["parameters"]["Slug"];
+                /** @description The `id` of the Node. */
+                id: components["parameters"]["NodeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Node */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Node"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    GetEdgesFrom: {
+        parameters: {
+            query?: {
+                /** @description If `true`, the read includes archived Nodes and their Edges. */
+                includeArchived?: components["parameters"]["IncludeArchived"];
+            };
+            header: {
+                /**
+                 * @description The user ID of the user who sends the request, percent-encoded. The
+                 *     server percent-decodes the value (e.g. `%20alice` gives ` alice`).
+                 */
+                "Nodoplex-User-Id": components["parameters"]["UserIdHeader"];
+            };
+            path: {
+                /** @description The slug of the Product. */
+                slug: components["parameters"]["Slug"];
+                /** @description The `id` of the Node. */
+                id: components["parameters"]["NodeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Edges, in id order */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EdgeList"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    GetEdgesTo: {
+        parameters: {
+            query?: {
+                /** @description If `true`, the read includes archived Nodes and their Edges. */
+                includeArchived?: components["parameters"]["IncludeArchived"];
+            };
+            header: {
+                /**
+                 * @description The user ID of the user who sends the request, percent-encoded. The
+                 *     server percent-decodes the value (e.g. `%20alice` gives ` alice`).
+                 */
+                "Nodoplex-User-Id": components["parameters"]["UserIdHeader"];
+            };
+            path: {
+                /** @description The slug of the Product. */
+                slug: components["parameters"]["Slug"];
+                /** @description The `id` of the Node. */
+                id: components["parameters"]["NodeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Edges, in id order */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EdgeList"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    GetNextWork: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description The user ID of the user who sends the request, percent-encoded. The
+                 *     server percent-decodes the value (e.g. `%20alice` gives ` alice`).
+                 */
+                "Nodoplex-User-Id": components["parameters"]["UserIdHeader"];
+            };
+            path: {
+                /** @description The slug of the Product. */
+                slug: components["parameters"]["Slug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The next available leaf, or no `node` if the Product has none */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NextWork"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    CreateEdge: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description The user ID of the user who sends the request, percent-encoded. The
+                 *     server percent-decodes the value (e.g. `%20alice` gives ` alice`).
+                 */
+                "Nodoplex-User-Id": components["parameters"]["UserIdHeader"];
+            };
+            path: {
+                /** @description The slug of the Product. */
+                slug: components["parameters"]["Slug"];
             };
             cookie?: never;
         };
@@ -698,7 +1569,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Edge created */
+            /** @description The new Edge */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -707,218 +1578,387 @@ export interface operations {
                     "application/json": components["schemas"]["Edge"];
                 };
             };
-            400: components["responses"]["BadRequest"];
+            400: components["responses"]["InvalidRequest"];
             404: components["responses"]["NotFound"];
-            /** @description The edge would create a cycle of DEPENDS_ON edges */
+            /**
+             * @description `invalid_reference`, `version_conflict`, `already_connected`,
+             *     `cycle`, `priority_out_of_range`, or `done_leaf_blocked`
+             */
             409: {
                 headers: {
+                    "Nodoplex-Error-Code": components["headers"]["NodoplexErrorCode"];
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            500: components["responses"]["InternalError"];
         };
     };
-    deleteEdge: {
+    GetEdge: {
         parameters: {
-            query?: never;
-            header?: never;
+            query?: {
+                /** @description If `true`, the read includes archived Nodes and their Edges. */
+                includeArchived?: components["parameters"]["IncludeArchived"];
+            };
+            header: {
+                /**
+                 * @description The user ID of the user who sends the request, percent-encoded. The
+                 *     server percent-decodes the value (e.g. `%20alice` gives ` alice`).
+                 */
+                "Nodoplex-User-Id": components["parameters"]["UserIdHeader"];
+            };
             path: {
-                /** @description Identifier of the namespace the request operates in: 1 to 256 ASCII letters, digits, hyphens, underscores, colons and periods, with no period at the start or end. Nodoplex attaches no meaning to the value. */
-                namespace: components["parameters"]["Namespace"];
+                /** @description The slug of the Product. */
+                slug: components["parameters"]["Slug"];
+                /** @description The `id` of the Edge. */
+                id: components["parameters"]["EdgeId"];
             };
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DeleteEdgeRequest"];
-            };
-        };
+        requestBody?: never;
         responses: {
-            /** @description Edge deleted */
+            /** @description The Edge */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Edge"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    DeleteEdge: {
+        parameters: {
+            query: {
+                /** @description The version of the Node that the client last read. For an Edge, the version of its Tail Node. */
+                version: components["parameters"]["Version"];
+            };
+            header: {
+                /**
+                 * @description The user ID of the user who sends the request, percent-encoded. The
+                 *     server percent-decodes the value (e.g. `%20alice` gives ` alice`).
+                 */
+                "Nodoplex-User-Id": components["parameters"]["UserIdHeader"];
+            };
+            path: {
+                /** @description The slug of the Product. */
+                slug: components["parameters"]["Slug"];
+                /** @description The `id` of the Edge. */
+                id: components["parameters"]["EdgeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Edge is deleted */
             204: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            400: components["responses"]["BadRequest"];
+            400: components["responses"]["InvalidRequest"];
             404: components["responses"]["NotFound"];
+            /** @description `version_conflict`, `parent_required`, or `done_leaf_blocked` */
+            409: {
+                headers: {
+                    "Nodoplex-Error-Code": components["headers"]["NodoplexErrorCode"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            500: components["responses"]["InternalError"];
         };
     };
-    getChildren: {
+    UpdateEdge: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /**
+                 * @description The user ID of the user who sends the request, percent-encoded. The
+                 *     server percent-decodes the value (e.g. `%20alice` gives ` alice`).
+                 */
+                "Nodoplex-User-Id": components["parameters"]["UserIdHeader"];
+            };
             path: {
-                /** @description Identifier of the namespace the request operates in: 1 to 256 ASCII letters, digits, hyphens, underscores, colons and periods, with no period at the start or end. Nodoplex attaches no meaning to the value. */
-                namespace: components["parameters"]["Namespace"];
-                id: components["parameters"]["NodeId"];
+                /** @description The slug of the Product. */
+                slug: components["parameters"]["Slug"];
+                /** @description The `id` of the Edge. */
+                id: components["parameters"]["EdgeId"];
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateEdgeRequest"];
+            };
+        };
         responses: {
-            /** @description List of child nodes */
+            /** @description The Edge */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["NodeArray"];
+                    "application/json": components["schemas"]["Edge"];
                 };
             };
-            400: components["responses"]["BadRequest"];
+            400: components["responses"]["InvalidRequest"];
             404: components["responses"]["NotFound"];
-        };
-    };
-    getParents: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Identifier of the namespace the request operates in: 1 to 256 ASCII letters, digits, hyphens, underscores, colons and periods, with no period at the start or end. Nodoplex attaches no meaning to the value. */
-                namespace: components["parameters"]["Namespace"];
-                id: components["parameters"]["NodeId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description List of parent nodes */
-            200: {
+            /** @description `version_conflict` or `done_leaf_blocked` */
+            409: {
                 headers: {
+                    "Nodoplex-Error-Code": components["headers"]["NodoplexErrorCode"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["NodeArray"];
+                    "application/json": components["schemas"]["Error"];
                 };
             };
-            400: components["responses"]["BadRequest"];
-            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
         };
     };
-    getSubtree: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Identifier of the namespace the request operates in: 1 to 256 ASCII letters, digits, hyphens, underscores, colons and periods, with no period at the start or end. Nodoplex attaches no meaning to the value. */
-                namespace: components["parameters"]["Namespace"];
-                id: components["parameters"]["NodeId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Tree of descendant nodes */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TreeNode"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    getLineage: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Identifier of the namespace the request operates in: 1 to 256 ASCII letters, digits, hyphens, underscores, colons and periods, with no period at the start or end. Nodoplex attaches no meaning to the value. */
-                namespace: components["parameters"]["Namespace"];
-                id: components["parameters"]["NodeId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Ordered list of ancestor nodes from root to this node */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NodeArray"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    getDependencies: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Identifier of the namespace the request operates in: 1 to 256 ASCII letters, digits, hyphens, underscores, colons and periods, with no period at the start or end. Nodoplex attaches no meaning to the value. */
-                namespace: components["parameters"]["Namespace"];
-                id: components["parameters"]["NodeId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description List of nodes this node depends on */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NodeArray"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    getDependents: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Identifier of the namespace the request operates in: 1 to 256 ASCII letters, digits, hyphens, underscores, colons and periods, with no period at the start or end. Nodoplex attaches no meaning to the value. */
-                namespace: components["parameters"]["Namespace"];
-                id: components["parameters"]["NodeId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description List of nodes that depend on this node */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NodeArray"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    subscribe: {
+    GetHeadNode: {
         parameters: {
             query?: {
-                /** @description Node type(s) to subscribe to */
-                type?: components["schemas"]["NodeType"][];
+                /** @description If `true`, the read includes archived Nodes and their Edges. */
+                includeArchived?: components["parameters"]["IncludeArchived"];
             };
-            header?: never;
+            header: {
+                /**
+                 * @description The user ID of the user who sends the request, percent-encoded. The
+                 *     server percent-decodes the value (e.g. `%20alice` gives ` alice`).
+                 */
+                "Nodoplex-User-Id": components["parameters"]["UserIdHeader"];
+            };
             path: {
-                /** @description Identifier of the namespace the request operates in: 1 to 256 ASCII letters, digits, hyphens, underscores, colons and periods, with no period at the start or end. Nodoplex attaches no meaning to the value. */
-                namespace: components["parameters"]["Namespace"];
+                /** @description The slug of the Product. */
+                slug: components["parameters"]["Slug"];
+                /** @description The `id` of the Edge. */
+                id: components["parameters"]["EdgeId"];
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description SSE event stream */
+            /** @description The Head Node */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Node"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    GetTailNode: {
+        parameters: {
+            query?: {
+                /** @description If `true`, the read includes archived Nodes and their Edges. */
+                includeArchived?: components["parameters"]["IncludeArchived"];
+            };
+            header: {
+                /**
+                 * @description The user ID of the user who sends the request, percent-encoded. The
+                 *     server percent-decodes the value (e.g. `%20alice` gives ` alice`).
+                 */
+                "Nodoplex-User-Id": components["parameters"]["UserIdHeader"];
+            };
+            path: {
+                /** @description The slug of the Product. */
+                slug: components["parameters"]["Slug"];
+                /** @description The `id` of the Edge. */
+                id: components["parameters"]["EdgeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Tail Node */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Node"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    GetLatestChangeId: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description The user ID of the user who sends the request, percent-encoded. The
+                 *     server percent-decodes the value (e.g. `%20alice` gives ` alice`).
+                 */
+                "Nodoplex-User-Id": components["parameters"]["UserIdHeader"];
+            };
+            path: {
+                /** @description The slug of the Product. */
+                slug: components["parameters"]["Slug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The latest Change ID */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LatestChangeId"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    Poll: {
+        parameters: {
+            query: {
+                /** @description Return only the Change Entries whose Change ID is higher than this value. */
+                startChangeId: number;
+                limit: number;
+                /**
+                 * @description One parameter that holds the filter groups as a JSON text
+                 *     (e.g. `[{"type":["task"]}]` before percent-encoding). A Change Entry
+                 *     matches if at least one of its changes matches at least one group. If
+                 *     absent or empty, one group that holds only the default `archived`
+                 *     filter.
+                 */
+                filterGroups?: components["parameters"]["FilterGroups"];
+            };
+            header: {
+                /**
+                 * @description The user ID of the user who sends the request, percent-encoded. The
+                 *     server percent-decodes the value (e.g. `%20alice` gives ` alice`).
+                 */
+                "Nodoplex-User-Id": components["parameters"]["UserIdHeader"];
+            };
+            path: {
+                /** @description The slug of the Product. */
+                slug: components["parameters"]["Slug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of Change Entries */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangePage"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            404: components["responses"]["NotFound"];
+            /** @description `changefeed_disabled`, `change_out_of_range`, or `change_entries_deleted` */
+            409: {
+                headers: {
+                    "Nodoplex-Error-Code": components["headers"]["NodoplexErrorCode"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            500: components["responses"]["InternalError"];
+        };
+    };
+    Subscribe: {
+        parameters: {
+            query?: {
+                /** @description The user ID, if the request doesn't carry the header `Nodoplex-User-Id`. */
+                userId?: components["schemas"]["UserId"];
+                /**
+                 * @description Push only the Change Entries whose Change ID is higher than this
+                 *     value. If absent, the latest Change ID of the Product.
+                 */
+                startChangeId?: number;
+                /**
+                 * @description One parameter that holds the filter groups as a JSON text
+                 *     (e.g. `[{"type":["task"]}]` before percent-encoding). A Change Entry
+                 *     matches if at least one of its changes matches at least one group. If
+                 *     absent or empty, one group that holds only the default `archived`
+                 *     filter.
+                 */
+                filterGroups?: components["parameters"]["FilterGroups"];
+            };
+            header?: {
+                /**
+                 * @description The user ID of the user who sends the request, percent-encoded. If
+                 *     the request doesn't carry this header, the server reads the user ID
+                 *     from `userId`.
+                 */
+                "Nodoplex-User-Id"?: string;
+                /**
+                 * @description The start Change ID. If the request carries this header, the server
+                 *     reads the start Change ID from it, and not from `startChangeId`.
+                 */
+                "Last-Event-ID"?: number;
+            };
+            path: {
+                /** @description The slug of the Product. */
+                slug: components["parameters"]["Slug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /**
+             * @description An event stream in the server-sent events format. Each line ends
+             *     with LF. The stream holds only the messages below.
+             *
+             *     For each Change Entry that matches the filter groups, a message
+             *     whose `id` is the `changeId`, and whose `data` is the
+             *     `ChangeEntry` as JSON with no whitespace outside strings. The
+             *     message has no `event:` line, so its event type is `message`:
+             *
+             *     ```
+             *     id: 42
+             *     data: {"changeId":42,"time":"2026-11-23T08:15:30.123456Z","userId":"alice","changes":[...]}
+             *
+             *     ```
+             *
+             *     To end the subscription, the server sends one `end` message whose
+             *     `data` is an `Error` as JSON with no whitespace outside strings, and
+             *     then ends the response. The `code` is `change_entries_deleted`,
+             *     `not_found`, or `internal_error`:
+             *
+             *     ```
+             *     event: end
+             *     data: {"code":"change_entries_deleted","message":"..."}
+             *
+             *     ```
+             *
+             *     After 30 s with no line written, the server writes a comment:
+             *
+             *     ```
+             *     : keepalive
+             *
+             *     ```
+             */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -927,37 +1967,81 @@ export interface operations {
                     "text/event-stream": string;
                 };
             };
-            400: components["responses"]["BadRequest"];
+            400: components["responses"]["InvalidRequest"];
+            404: components["responses"]["NotFound"];
+            /** @description `changefeed_disabled`, `change_out_of_range`, or `change_entries_deleted` */
+            409: {
+                headers: {
+                    "Nodoplex-Error-Code": components["headers"]["NodoplexErrorCode"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            500: components["responses"]["InternalError"];
         };
     };
-    listChanges: {
+    Livez: {
         parameters: {
-            query: {
-                /** @description Node type to fetch changes for */
-                type: components["schemas"]["NodeType"];
-                /** @description Return changes after this changeId (exclusive). Omit to start from the beginning. */
-                since?: number;
-                limit?: number;
-            };
+            query?: never;
             header?: never;
-            path: {
-                /** @description Identifier of the namespace the request operates in: 1 to 256 ASCII letters, digits, hyphens, underscores, colons and periods, with no period at the start or end. Nodoplex attaches no meaning to the value. */
-                namespace: components["parameters"]["Namespace"];
-            };
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description List of change entries */
+            /** @description The server can answer an HTTP request. No body. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["ChangeList"];
-                };
+                content?: never;
             };
-            400: components["responses"]["BadRequest"];
+        };
+    };
+    Startupz: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /**
+             * @description The server has finished starting: it has connected to Neo4j and to
+             *     PostgreSQL, and has created what it needs in them. No body.
+             */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    Readyz: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /**
+             * @description The server has finished starting, and a query to Neo4j and a query
+             *     to PostgreSQL both succeed. No body.
+             */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            503: components["responses"]["Unavailable"];
         };
     };
 }

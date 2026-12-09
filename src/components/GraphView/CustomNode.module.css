@@ -5,8 +5,7 @@
   border: 1px solid var(--border-default);
   border-left: 4px solid transparent;
   box-shadow: var(--shadow-sm);
-  min-width: 160px;
-  max-width: 240px;
+  width: 260px;
   cursor: pointer;
   transition: box-shadow 0.15s, border-color 0.15s;
 }
@@ -20,12 +19,13 @@
   box-shadow: var(--shadow-md);
 }
 
+.node.product { border-left-color: var(--color-product); }
 .node.vision { border-left-color: var(--color-vision); }
 .node.goal { border-left-color: var(--color-goal); }
 .node.feature { border-left-color: var(--color-feature); }
 .node.requirement { border-left-color: var(--color-requirement); }
 .node.task { border-left-color: var(--color-task); }
-.node.output { border-left-color: var(--color-output); }
+.node.subtask { border-left-color: var(--color-subtask); }
 
 .header {
   display: flex;
@@ -34,13 +34,13 @@
   margin-bottom: var(--space-1);
 }
 
+/* The title wraps, so it always shows in full */
 .title {
   font-size: var(--font-sm);
   font-weight: 600;
   color: var(--text-primary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
 }
 
 .subtitle {
@@ -60,4 +60,21 @@
 
 .handle:hover {
   background: var(--color-goal);
+}
+
+/* The left and right handles make Dependency Edges, so they have the color of a Dependency Edge */
+.depHandle {
+  background: var(--color-status-blocked);
+}
+
+.node.archived {
+  opacity: 0.5;
+  border-style: dashed;
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
 }

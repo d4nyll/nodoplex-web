@@ -12,20 +12,27 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from '@dnd-kit/core';
-import { Search } from 'lucide-react';
+import { Search, Sparkles } from 'lucide-react';
 import {
+  shortTitle,
   api,
-  NAMESPACE,
-  TASK_STATUSES,
-  getNodeTitle,
-  type TaskStatus,
+  errorText,
+  unwrap,
+  userHeader,
+  STATUSES,
+  type Node,
+  type NodeType,
+  type Status,
 } from '../../api/client';
-import type { components } from '../../api/schema';
+import { useAppContext } from '../Layout/AppContext';
+import type { ProductGraph } from '../../hooks/useProductGraph';
+import { TypeBadge } from '../common/TypeBadge';
 import { KanbanColumn } from './KanbanColumn';
 import { KanbanCard } from './KanbanCard';
 import styles from './KanbanBoard.module.css';
 
-type Task = components['schemas']['Task'];
+// The Types of the work items on the board
+const BOARD_TYPES: NodeType[] = ['task', 'subtask'];
 
 // Drop on whatever is under the pointer. closestCorners on its own compares
 // the corners of the dragged card with the corners of each column and card,
@@ -38,124 +45,81 @@ const collisionDetection: CollisionDetection = (args) => {
 };
 
 interface KanbanBoardProps {
-  onSelectTask: (task: Task) => void;
-  refreshKey: number;
+  onSelectNode: (nodeId: string) => void;
 }
 
-export function KanbanBoard({ onSelectTask, refreshKey }: KanbanBoardProps) {
-  const [tasks, setTasks] = useState<Task[]>([]);
-  const [parentTitles, setParentTitles] = useState<Record<string, string>>({});
-  const [loading, setLoading] = useState(true);
+export function KanbanBoard({ onSelectNode }: KanbanBoardProps) {
+  const { graph, graphLoading, graphError, slug, refresh } = useAppContext();
   const [search, setSearch] = useState('');
-  const [searchDebounced, setSearchDebounced] = useState('');
-  const [activeTask, setActiveTask] = useState<Task | null>(null);
-  const [reloadCount, setReloadCount] = useState(0);
+  const [activeNode, setActiveNode] = useState<Node | null>(null);
+  const [error, setError] = useState('');
+  // The status of a dropped card until the graph is read again
+  const [pending, setPending] = useState<{ id: string; status: Status; graph: ProductGraph } | null>(null);
+  // undefined while the read runs, null if the Product has no available leaf
+  const [nextWork, setNextWork] = useState<Node | null | undefined>(undefined);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
     useSensor(KeyboardSensor),
   );
 
+  // Read the next available leaf again whenever the graph changes
   useEffect(() => {
-    const timer = setTimeout(() => setSearchDebounced(search), 300);
-    return () => clearTimeout(timer);
-  }, [search]);
-
-  // Show loading whenever a fetch starts; the fetch effect clears it
-  const fetchKey = JSON.stringify([searchDebounced, refreshKey, reloadCount]);
-  const [prevFetchKey, setPrevFetchKey] = useState(fetchKey);
-  if (fetchKey !== prevFetchKey) {
-    setPrevFetchKey(fetchKey);
-    setLoading(true);
-  }
-
-  useEffect(() => {
-    const fetchTasks = async () => {
-      try {
-        const { data } = await api.GET('/namespaces/{namespace}/nodes', {
-          params: {
-            path: { namespace: NAMESPACE },
-            query: {
-              type: 'task',
-              search: searchDebounced || undefined,
-              limit: 200,
-            },
-          },
-        });
-        if (data) {
-          const taskNodes = data.nodes.filter((n): n is Task => n.type === 'task');
-          setTasks(taskNodes);
-
-          // Fetch parent titles for each task
-          const titles: Record<string, string> = {};
-          await Promise.all(
-            taskNodes.map(async (task) => {
-              const { data: parentData } = await api.GET('/namespaces/{namespace}/nodes/{id}/parents', {
-                params: { path: { namespace: NAMESPACE, id: task.id } },
-              });
-              if (parentData && parentData.nodes.length > 0) {
-                titles[task.id] = getNodeTitle(parentData.nodes[0]);
-              }
-            }),
-          );
-          setParentTitles(titles);
-        }
-      } finally {
-        setLoading(false);
-      }
+    let current = true;
+    unwrap(api.GET('/products/{slug}/next-work', { params: { path: { slug }, header: userHeader() } })).then(
+      (result) => current && setNextWork(result.node ?? null),
+      (err) => current && setError(errorText(err)),
+    );
+    return () => {
+      current = false;
     };
-    fetchTasks();
-  }, [searchDebounced, refreshKey, reloadCount]);
+  }, [slug, graph]);
 
-  const groupedTasks: Record<TaskStatus, Task[]> = {
-    backlog: [],
-    in_progress: [],
-    done: [],
-    blocked: [],
-  };
+  const statusOf = (node: Node): Status =>
+    pending?.id === node.id && pending.graph === graph ? pending.status : node.fields.status;
 
-  for (const task of tasks) {
-    groupedTasks[task.status].push(task);
-  }
+  const query = search.toLowerCase();
+  const items = graph.nodes.filter(
+    (n) => BOARD_TYPES.includes(n.type) && n.fields.title.toLowerCase().includes(query),
+  );
+  const grouped = Object.fromEntries(
+    STATUSES.map((s) => [s, items.filter((n) => statusOf(n) === s)]),
+  ) as Record<Status, Node[]>;
 
   const handleDragStart = (event: DragStartEvent) => {
-    const task = tasks.find((t) => t.id === event.active.id);
-    if (task) setActiveTask(task);
+    setActiveNode(graph.byId.get(String(event.active.id)) ?? null);
   };
 
   const handleDragEnd = async (event: DragEndEvent) => {
-    setActiveTask(null);
+    setActiveNode(null);
     const { active, over } = event;
     if (!over) return;
 
-    // Determine the target status — over.id may be a column status or a card id
-    let targetStatus: TaskStatus;
-    if ((TASK_STATUSES as readonly string[]).includes(over.id as string)) {
-      targetStatus = over.id as TaskStatus;
-    } else {
-      // Dropped over a card — resolve the column from that card's current status
-      const overTask = tasks.find((t) => t.id === over.id);
-      if (!overTask) return;
-      targetStatus = overTask.status;
-    }
+    // over.id is a column status or the id of a card in a column
+    const overId = String(over.id);
+    const overNode = graph.byId.get(overId);
+    const targetStatus = (STATUSES as string[]).includes(overId)
+      ? (overId as Status)
+      : overNode && statusOf(overNode);
+    const node = graph.byId.get(String(active.id));
+    if (!node || !targetStatus || statusOf(node) === targetStatus) return;
 
-    const task = tasks.find((t) => t.id === active.id);
-    if (!task || task.status === targetStatus) return;
-
-    // Optimistic update
-    setTasks((prev) =>
-      prev.map((t) => (t.id === task.id ? { ...t, status: targetStatus } : t)),
-    );
-
+    // The server refuses the write if the Node isn't a leaf, or if a done
+    // leaf would be blocked. The card then moves back.
+    setPending({ id: node.id, status: targetStatus, graph });
+    setError('');
     try {
-      await api.PATCH('/namespaces/{namespace}/nodes/{id}', {
-        params: { path: { namespace: NAMESPACE, id: task.id } },
-        body: { status: targetStatus },
-      });
-    } catch {
-      // Revert on failure
-      setReloadCount((c) => c + 1);
+      await unwrap(
+        api.PATCH('/products/{slug}/nodes/{id}', {
+          params: { path: { slug, id: node.id }, header: userHeader() },
+          body: { version: node.version, fields: { status: targetStatus } },
+        }),
+      );
+    } catch (err) {
+      setError(errorText(err));
+      setPending(null);
     }
+    refresh();
   };
 
   return (
@@ -166,14 +130,30 @@ export function KanbanBoard({ onSelectTask, refreshKey }: KanbanBoardProps) {
           <input
             className={styles.searchInput}
             style={{ paddingLeft: 30 }}
-            placeholder="Search tasks..."
+            placeholder="Search Tasks and SubTasks..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
+        <div className={styles.nextWork}>
+          <Sparkles size={14} />
+          <span>Next available work:</span>
+          {nextWork === undefined ? (
+            <span className={styles.muted}>Loading...</span>
+          ) : nextWork === null ? (
+            <span className={styles.muted}>None</span>
+          ) : (
+            <button className={styles.nextWorkBtn} onClick={() => onSelectNode(nextWork.id)}>
+              <TypeBadge type={nextWork.type} />
+              {shortTitle(nextWork.fields.title)}
+            </button>
+          )}
+        </div>
       </div>
 
-      {loading && tasks.length === 0 ? (
+      {(error || graphError) && <div className={styles.error}>{error || graphError}</div>}
+
+      {graphLoading && graph.nodes.length === 0 ? (
         <div className={styles.loading}>Loading tasks...</div>
       ) : (
         <DndContext
@@ -183,24 +163,17 @@ export function KanbanBoard({ onSelectTask, refreshKey }: KanbanBoardProps) {
           onDragEnd={handleDragEnd}
         >
           <div className={styles.board}>
-            {TASK_STATUSES.map((status) => (
+            {STATUSES.map((status) => (
               <KanbanColumn
                 key={status}
                 status={status}
-                tasks={groupedTasks[status]}
-                parentTitles={parentTitles}
-                onTaskClick={onSelectTask}
+                nodes={grouped[status]}
+                onNodeClick={(node) => onSelectNode(node.id)}
               />
             ))}
           </div>
           <DragOverlay>
-            {activeTask && (
-              <KanbanCard
-                task={activeTask}
-                parentTitle={parentTitles[activeTask.id]}
-                onClick={() => {}}
-              />
-            )}
+            {activeNode && <KanbanCard node={activeNode} onClick={() => {}} />}
           </DragOverlay>
         </DndContext>
       )}

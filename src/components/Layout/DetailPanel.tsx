@@ -1,63 +1,104 @@
-import { useState, useEffect } from 'react';
-import { X, Pencil, Trash2, Link, Unlink, ChevronRight } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 import {
+  X,
+  Pencil,
+  Trash2,
+  Link,
+  Unlink,
+  Eye,
+  EyeOff,
+  Archive,
+  ArchiveRestore,
+  ArrowUp,
+  ArrowDown,
+  Plus,
+} from 'lucide-react';
+import {
+  shortTitle,
   api,
-  NAMESPACE,
-  getNodeTitle,
-  TASK_STATUSES,
-  TASK_STATUS_LABELS,
-  EDGE_TYPE_FOR_CHILD,
+  errorText,
+  unwrap,
+  userHeader,
+  STATUSES,
+  STATUS_LABELS,
+  CHILD_TYPE,
+  NODE_TYPE_LABELS,
+  type Edge,
+  type FieldUpdates,
   type Node,
-  type NodeWithRelationships,
-  type UpdateNodeRequest,
+  type Status,
 } from '../../api/client';
 import { TypeBadge } from '../common/TypeBadge';
-import { StatusBadge } from '../common/StatusBadge';
+import { CopyButton } from '../common/CopyButton';
+import { StatusBadge, BlockedBadge, ArchivedBadge } from '../common/StatusBadge';
 import { LinkNodeDialog } from '../NodeForm/LinkNodeDialog';
+import { useAppContext } from './AppContext';
 import styles from './DetailPanel.module.css';
 
 interface DetailPanelProps {
   nodeId: string;
   onClose: () => void;
-  onDeleted: () => void;
-  onUpdated: () => void;
-  onNavigate: (node: Node) => void;
+  onNavigate: (nodeId: string) => void;
 }
 
-interface DependencyListProps {
+// A Node at the other end of an Edge of the selected Node
+interface Related {
+  edge: Edge;
+  node: Node;
+}
+
+// Returns the payload object, undefined for an empty text, or null when the
+// text isn't a JSON object
+function parsePayload(text: string): Record<string, unknown> | undefined | null {
+  if (text.trim() === '') return undefined;
+  try {
+    const value: unknown = JSON.parse(text);
+    return value !== null && typeof value === 'object' && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+interface RelationListProps {
   title: string;
-  nodes: Node[];
+  items: Related[];
   emptyText: string;
-  onNavigate: (node: Node) => void;
-  onRemove: (node: Node) => void;
+  removeTitle: string;
+  onNavigate: (nodeId: string) => void;
+  onRemove: (item: Related) => void;
+  // More controls for each row, e.g. to reorder Children
+  extra?: (item: Related, index: number) => ReactNode;
 }
 
-function DependencyList({ title, nodes, emptyText, onNavigate, onRemove }: DependencyListProps) {
+function RelationList({ title, items, emptyText, removeTitle, onNavigate, onRemove, extra }: RelationListProps) {
+  const { graph } = useAppContext();
   return (
     <div style={{ marginBottom: 'var(--space-3)' }}>
-      <div style={{ fontSize: 'var(--font-xs)', fontWeight: 600, color: 'var(--text-muted)', marginBottom: 'var(--space-1)', textTransform: 'uppercase' }}>
-        {title}
-      </div>
+      <div className={styles.relTitle}>{title}</div>
       <div className={styles.relList}>
-        {nodes.length === 0 ? (
+        {items.length === 0 ? (
           <span className={styles.emptyRel}>{emptyText}</span>
         ) : (
-          nodes.map((n) => (
-            <div key={n.id} className={styles.relItem}>
-              <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }} onClick={() => onNavigate(n)}>
-                <TypeBadge type={n.type} />
-                <span>{getNodeTitle(n)}</span>
+          items.map((item, i) => (
+            <div key={item.edge.id} className={styles.relItem}>
+              {/* The title has a line of its own, so it always shows in full */}
+              <div className={styles.relText} onClick={() => onNavigate(item.node.id)}>
+                {shortTitle(item.node.fields.title)}
               </div>
-              <button
-                className={`${styles.iconBtn} ${styles.danger}`}
-                title="Remove dependency"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onRemove(n);
-                }}
-              >
-                <Unlink size={12} />
-              </button>
+              <div className={styles.relMeta}>
+                <div className={styles.relMain} onClick={() => onNavigate(item.node.id)}>
+                  <TypeBadge type={item.node.type} />
+                  <StatusBadge status={item.node.fields.status} derived={!graph.leaves.has(item.node.id)} />
+                  {graph.blocked.has(item.node.id) && <BlockedBadge />}
+                  <ArchivedBadge node={item.node} />
+                </div>
+                {extra?.(item, i)}
+                <button className={`${styles.iconBtn} ${styles.danger}`} title={removeTitle} onClick={() => onRemove(item)}>
+                  <Unlink size={12} />
+                </button>
+              </div>
             </div>
           ))
         )}
@@ -66,214 +107,258 @@ function DependencyList({ title, nodes, emptyText, onNavigate, onRemove }: Depen
   );
 }
 
-export function DetailPanel({ nodeId, onClose, onDeleted, onUpdated, onNavigate }: DetailPanelProps) {
-  const [data, setData] = useState<NodeWithRelationships | null>(null);
-  const [loading, setLoading] = useState(true);
+export function DetailPanel({ nodeId, onClose, onNavigate }: DetailPanelProps) {
+  const { graph, graphLoading, slug, userId, refresh, openCreateDialog } = useAppContext();
+  const node = graph.byId.get(nodeId);
+
   const [editing, setEditing] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
-
-  const [lineage, setLineage] = useState<Node[]>([]);
-  const [dependencies, setDependencies] = useState<Node[]>([]);
-  const [dependents, setDependents] = useState<Node[]>([]);
   const [linkDialogOpen, setLinkDialogOpen] = useState(false);
-  const [reloadCount, setReloadCount] = useState(0);
-  const reload = () => setReloadCount((c) => c + 1);
 
   // Edit state
   const [editTitle, setEditTitle] = useState('');
   const [editDescription, setEditDescription] = useState('');
-  const [editPriority, setEditPriority] = useState('');
-  const [editAcceptanceCriteria, setEditAcceptanceCriteria] = useState('');
-  const [editStatus, setEditStatus] = useState('');
-  // Goal fields
-  const [editTargetDate, setEditTargetDate] = useState('');
-  // Output fields
-  const [editOutputType, setEditOutputType] = useState('');
+  const [editAssignee, setEditAssignee] = useState('');
 
-  // Leave edit and delete-confirm mode when switching nodes
+  // New Output
+  const [outputType, setOutputType] = useState('');
+  const [outputTitle, setOutputTitle] = useState('');
+  const [outputPayload, setOutputPayload] = useState('');
+
+  // Leave edit and delete-confirm mode when switching Nodes
   const [prevNodeId, setPrevNodeId] = useState(nodeId);
   if (nodeId !== prevNodeId) {
     setPrevNodeId(nodeId);
     setEditing(false);
     setConfirmDelete(false);
-  }
-
-  // Show loading whenever a fetch starts; the fetch effect clears it
-  const fetchKey = JSON.stringify([nodeId, reloadCount]);
-  const [prevFetchKey, setPrevFetchKey] = useState(fetchKey);
-  if (fetchKey !== prevFetchKey) {
-    setPrevFetchKey(fetchKey);
-    setLoading(true);
     setError('');
   }
 
-  useEffect(() => {
-    const fetchNode = async () => {
-      try {
-        const path = { namespace: NAMESPACE, id: nodeId };
-        const [nodeRes, lineageRes, dependenciesRes, dependentsRes] = await Promise.all([
-          api.GET('/namespaces/{namespace}/nodes/{id}', { params: { path } }),
-          api.GET('/namespaces/{namespace}/nodes/{id}/lineage', { params: { path } }),
-          api.GET('/namespaces/{namespace}/nodes/{id}/dependencies', { params: { path } }),
-          api.GET('/namespaces/{namespace}/nodes/{id}/dependents', { params: { path } }),
-        ]);
-        if (lineageRes.data) setLineage(lineageRes.data.nodes);
-        if (dependenciesRes.data) setDependencies(dependenciesRes.data.nodes);
-        if (dependentsRes.data) setDependents(dependentsRes.data.nodes);
-        const result = nodeRes.data;
-        if (result) {
-          setData(result);
-          // Initialize edit state
-          const n = result.node;
-          if (n.type !== 'output') setEditTitle(n.title);
-          setEditDescription(n.description ?? '');
-          if (n.type === 'goal') setEditTargetDate(n.targetDate ?? '');
-          if (n.type === 'feature') setEditPriority(n.priority?.toString() ?? '');
-          if (n.type === 'requirement') setEditAcceptanceCriteria(n.acceptanceCriteria ?? '');
-          if (n.type === 'task') setEditStatus(n.status);
-          if (n.type === 'output') setEditOutputType(n.outputType);
-        }
-      } catch {
-        setError('Failed to load node');
-      } finally {
-        setLoading(false);
+  if (!node) {
+    return (
+      <div className={styles.panel}>
+        <div className={styles.header}>
+          <span style={{ color: 'var(--text-muted)' }}>
+            {graphLoading
+              ? 'Loading...'
+              : 'This Node is deleted, or it is archived and "Include archived" is off.'}
+          </span>
+          <button className={styles.iconBtn} onClick={onClose} title="Close"><X size={16} /></button>
+        </div>
+      </div>
+    );
+  }
+
+  const path = { slug, id: node.id };
+  const isLeaf = graph.leaves.has(node.id);
+  const watching = node.watchers.includes(userId);
+
+  // Runs the requests of a write, shows the refusal of the server, and reads
+  // the graph again. Returns true if each request succeeded.
+  const write = async (requests: () => Promise<unknown>): Promise<boolean> => {
+    setBusy(true);
+    setError('');
+    try {
+      await requests();
+      return true;
+    } catch (err) {
+      setError(errorText(err));
+      return false;
+    } finally {
+      setBusy(false);
+      refresh();
+    }
+  };
+
+  // Each write sends the version of the Node that this client last read
+  const updateFields = (fields: FieldUpdates) =>
+    write(() =>
+      unwrap(
+        api.PATCH('/products/{slug}/nodes/{id}', {
+          params: { path, header: userHeader() },
+          body: { version: node.version, fields },
+        }),
+      ),
+    );
+
+  // An Edge write sends the version of the Tail Node
+  const tailVersion = (edge: Edge) => graph.byId.get(edge.tailId)?.version ?? 0;
+
+  const deleteEdge = (edge: Edge) =>
+    write(() =>
+      unwrap(
+        api.DELETE('/products/{slug}/edges/{id}', {
+          params: { path: { slug, id: edge.id }, header: userHeader(), query: { version: tailVersion(edge) } },
+        }),
+      ),
+    );
+
+  const setPriority = (edge: Edge, priority: number) =>
+    unwrap(
+      api.PATCH('/products/{slug}/edges/{id}', {
+        params: { path: { slug, id: edge.id }, header: userHeader() },
+        body: { priority, version: tailVersion(edge) },
+      }),
+    );
+
+  // An input that sets the priority of a Hierarchical Edge to any integer, on Enter or blur
+  const priorityEditor = (edge: Edge) => (
+    <input
+      key={`${edge.id}:${edge.priority}`}
+      className={styles.priority}
+      type="number"
+      defaultValue={edge.priority}
+      disabled={busy}
+      title="Priority (lower first). Press Enter to save."
+      onClick={(e) => e.stopPropagation()}
+      onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+      onBlur={(e) => {
+        const value = e.target.value.trim();
+        if (value !== '' && Number(value) !== edge.priority) write(() => setPriority(edge, Number(value)));
+      }}
+    />
+  );
+
+  const related = (keep: (e: Edge) => boolean, otherEnd: (e: Edge) => string): Related[] =>
+    graph.edges.filter(keep).flatMap((edge) => {
+      const other = graph.byId.get(otherEnd(edge));
+      return other ? [{ edge, node: other }] : [];
+    });
+
+  const parents = related((e) => e.kind === 'hierarchical' && e.tailId === node.id, (e) => e.headId);
+  // The order of ListNodes with the sort priority: priority, then id
+  const children = related((e) => e.kind === 'hierarchical' && e.headId === node.id, (e) => e.tailId).sort(
+    (a, b) => (a.edge.priority ?? 0) - (b.edge.priority ?? 0) || (a.node.id < b.node.id ? -1 : 1),
+  );
+  const prerequisites = related((e) => e.kind === 'dependency' && e.tailId === node.id, (e) => e.headId);
+  const dependents = related((e) => e.kind === 'dependency' && e.headId === node.id, (e) => e.tailId);
+
+  // Moves a Child one place up (step -1) or down (step 1) among its siblings
+  const moveChild = (index: number, step: -1 | 1) => {
+    const a = children[index].edge;
+    const b = children[index + step].edge;
+    const pa = a.priority ?? 0;
+    const pb = b.priority ?? 0;
+    write(async () => {
+      if (pa !== pb) {
+        await setPriority(a, pb);
+        await setPriority(b, pa);
+      } else {
+        // ponytail: with equal priorities, the id decides the order, so move
+        // just past the neighbor. A run of 3 or more equal priorities can
+        // make the Child jump further.
+        await setPriority(a, pb + step);
       }
-    };
-    fetchNode();
-  }, [nodeId, reloadCount]);
+    });
+  };
+
+  const startEditing = () => {
+    setEditTitle(node.fields.title);
+    setEditDescription(node.fields.description ?? '');
+    setEditAssignee(node.fields.assignee ?? '');
+    setEditing(true);
+  };
 
   const handleSave = async () => {
-    if (!data) return;
-    setSaving(true);
-    setError('');
+    // Send only the Fields that changed. null removes the value of a Field.
+    const fields: FieldUpdates = {};
+    if (editTitle !== node.fields.title) fields.title = editTitle;
+    if (editDescription !== (node.fields.description ?? '')) fields.description = editDescription || null;
+    if (editAssignee !== (node.fields.assignee ?? '')) fields.assignee = editAssignee || null;
+    if (Object.keys(fields).length === 0 || (await updateFields(fields))) setEditing(false);
+  };
 
-    const body: UpdateNodeRequest = {};
-    const n = data.node;
-
-    if (n.type !== 'output' && editTitle !== n.title) body.title = editTitle;
-    if (editDescription !== (n.description ?? '')) body.description = editDescription;
-    if (n.type === 'goal' && editTargetDate !== (n.targetDate ?? '')) {
-      body.targetDate = editTargetDate || undefined;
-    }
-    if (n.type === 'feature' && editPriority !== (n.priority?.toString() ?? '')) {
-      body.priority = editPriority ? Number(editPriority) : undefined;
-    }
-    if (n.type === 'requirement' && editAcceptanceCriteria !== (n.acceptanceCriteria ?? '')) {
-      body.acceptanceCriteria = editAcceptanceCriteria;
-    }
-    if (n.type === 'task' && editStatus !== n.status) {
-      body.status = editStatus as UpdateNodeRequest['status'];
-    }
-    if (n.type === 'output' && editOutputType !== n.outputType) body.outputType = editOutputType;
-
-    try {
-      const { error: apiError } = await api.PATCH('/namespaces/{namespace}/nodes/{id}', {
-        params: { path: { namespace: NAMESPACE, id: nodeId } },
-        body,
-      });
-      if (apiError) throw new Error(apiError.message);
-      setEditing(false);
-      reload();
-      onUpdated();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save');
-    } finally {
-      setSaving(false);
+  const payload = parsePayload(outputPayload);
+  const addOutput = async () => {
+    const output = { outputType, title: outputTitle || undefined, payload: payload ?? undefined };
+    if (await updateFields({ outputs: [...node.fields.outputs, output] })) {
+      setOutputType('');
+      setOutputTitle('');
+      setOutputPayload('');
     }
   };
 
-  // Edges emit no SSE event, so refetch after removing one
-  const removeDependency = async (sourceId: string, targetId: string) => {
-    const { error: apiError } = await api.DELETE('/namespaces/{namespace}/edges', {
-      params: { path: { namespace: NAMESPACE } },
-      body: { sourceId, targetId, type: 'DEPENDS_ON' },
-    });
-    if (apiError) {
-      setError(apiError.message);
-      return;
-    }
-    reload();
-    onUpdated();
-  };
+  const toggleArchived = () =>
+    write(() =>
+      unwrap(
+        api.POST(node.archivedMark ? '/products/{slug}/nodes/{id}/unarchive' : '/products/{slug}/nodes/{id}/archive', {
+          params: { path, header: userHeader() },
+          body: { version: node.version },
+        }),
+      ),
+    );
+
+  // Watching sends no version, and records no Change Entry
+  const toggleWatching = () =>
+    write(() =>
+      unwrap(
+        api.POST(watching ? '/products/{slug}/nodes/{id}/unwatch' : '/products/{slug}/nodes/{id}/watch', {
+          params: { path, header: userHeader() },
+        }),
+      ),
+    );
 
   const handleDelete = async () => {
-    try {
-      const { error: apiError } = await api.DELETE('/namespaces/{namespace}/nodes/{id}', {
-        params: { path: { namespace: NAMESPACE, id: nodeId } },
-      });
-      if (apiError) throw new Error(apiError.message);
-      onClose();
-      onDeleted();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to delete');
-    }
+    const deleted = await write(() =>
+      unwrap(
+        api.DELETE('/products/{slug}/nodes/{id}', {
+          params: { path, header: userHeader(), query: { version: node.version } },
+        }),
+      ),
+    );
+    if (deleted) onClose();
+    else setConfirmDelete(false);
   };
-
-  if (loading) {
-    return (
-      <div className={styles.panel}>
-        <div className={styles.header}>
-          <span style={{ color: 'var(--text-muted)' }}>Loading...</span>
-          <button className={styles.iconBtn} onClick={onClose}><X size={16} /></button>
-        </div>
-      </div>
-    );
-  }
-
-  if (!data) {
-    return (
-      <div className={styles.panel}>
-        <div className={styles.header}>
-          <span style={{ color: 'var(--text-muted)' }}>Node not found</span>
-          <button className={styles.iconBtn} onClick={onClose}><X size={16} /></button>
-        </div>
-      </div>
-    );
-  }
-
-  const node = data.node;
 
   return (
     <>
       <div className={styles.overlay} onClick={onClose} />
       <div className={styles.panel}>
         <div className={styles.header}>
-          <div className={styles.headerLeft}>
+          <div className={styles.headerTop}>
             <TypeBadge type={node.type} />
-            {!editing ? (
-              <span style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {getNodeTitle(node)}
-              </span>
-            ) : (
-              node.type !== 'output' && (
-                <input
-                  className={styles.fieldInput}
-                  value={editTitle}
-                  onChange={(e) => setEditTitle(e.target.value)}
-                  style={{ flex: 1 }}
-                />
-              )
-            )}
-          </div>
-          <div className={styles.headerActions}>
-            {!editing && (
-              <button className={styles.iconBtn} onClick={() => setEditing(true)} title="Edit">
-                <Pencil size={14} />
+            <div className={styles.headerActions}>
+              {!editing && (
+                <button className={styles.iconBtn} onClick={startEditing} title="Edit">
+                  <Pencil size={14} />
+                </button>
+              )}
+              <button
+                className={`${styles.iconBtn} ${watching ? styles.on : ''}`}
+                onClick={toggleWatching}
+                disabled={busy}
+                title={watching ? 'Unwatch' : 'Watch'}
+              >
+                {watching ? <EyeOff size={14} /> : <Eye size={14} />}
               </button>
-            )}
-            <button
-              className={`${styles.iconBtn} ${styles.danger}`}
-              onClick={() => setConfirmDelete(true)}
-              title="Delete"
-            >
-              <Trash2 size={14} />
-            </button>
-            <button className={styles.iconBtn} onClick={onClose} title="Close">
-              <X size={16} />
-            </button>
+              <button
+                className={styles.iconBtn}
+                onClick={toggleArchived}
+                disabled={busy}
+                title={node.archivedMark ? 'Unarchive (remove the archived mark)' : 'Archive (place the archived mark)'}
+              >
+                {node.archivedMark ? <ArchiveRestore size={14} /> : <Archive size={14} />}
+              </button>
+              <button
+                className={`${styles.iconBtn} ${styles.danger}`}
+                onClick={() => setConfirmDelete(true)}
+                title="Delete"
+              >
+                <Trash2 size={14} />
+              </button>
+              <button className={styles.iconBtn} onClick={onClose} title="Close">
+                <X size={16} />
+              </button>
+            </div>
           </div>
+          {/* The title has a row of its own, so it always shows in full */}
+          {!editing ? (
+            <div className={styles.headerTitle}>{node.fields.title}</div>
+          ) : (
+            <input className={styles.fieldInput} value={editTitle} onChange={(e) => setEditTitle(e.target.value)} />
+          )}
         </div>
 
         <div className={styles.body}>
@@ -282,289 +367,275 @@ export function DetailPanel({ nodeId, onClose, onDeleted, onUpdated, onNavigate 
           {confirmDelete && (
             <div className={styles.deleteConfirm}>
               <span className={styles.deleteConfirmText}>
-                Delete this node and all its edges?
+                {node.type === 'product'
+                  ? 'Delete this Product?'
+                  : 'Delete this Node and the Edges that point from it?'}
               </span>
               <button className={styles.deleteCancelBtn} onClick={() => setConfirmDelete(false)}>
                 Cancel
               </button>
-              <button className={styles.deleteConfirmBtn} onClick={handleDelete}>
+              <button className={styles.deleteConfirmBtn} onClick={handleDelete} disabled={busy}>
                 Delete
               </button>
             </div>
           )}
+
+          <div className={styles.badges}>
+            <StatusBadge status={node.fields.status} derived={!isLeaf} />
+            {graph.blocked.has(node.id) && <BlockedBadge />}
+            <ArchivedBadge node={node} />
+          </div>
 
           <div className={styles.section}>
             <div className={styles.sectionTitle}>Details</div>
 
             <div className={styles.fieldGroup}>
               <span className={styles.fieldLabel}>ID</span>
-              <span className={styles.idText}>{node.id}</span>
+              <span className={styles.idText}>
+                {node.id}
+                <CopyButton text={node.id} label="ID" />
+              </span>
             </div>
 
-            {/* Common fields */}
-            {!editing && (
+            <div className={styles.fieldGroup}>
+              <span className={styles.fieldLabel}>Version</span>
+              <span className={styles.idText}>
+                {node.version}
+                <CopyButton text={String(node.version)} label="version" />
+              </span>
+            </div>
+
+            {node.type === 'product' && (
               <div className={styles.fieldGroup}>
-                <span className={styles.fieldLabel}>Description</span>
-                <span className={styles.fieldValue}>{node.description || '—'}</span>
+                <span className={styles.fieldLabel}>Slug</span>
+                <span className={styles.idText}>
+                  {node.fields.slug}
+                  {node.fields.slug && <CopyButton text={node.fields.slug} label="slug" />}
+                </span>
               </div>
             )}
-            {editing && (
-              <div className={styles.fieldGroup}>
-                <span className={styles.fieldLabel}>Description</span>
+
+            <div className={styles.fieldGroup}>
+              <span className={styles.fieldLabel}>Description</span>
+              {editing ? (
                 <textarea
                   className={styles.fieldTextarea}
                   value={editDescription}
                   onChange={(e) => setEditDescription(e.target.value)}
                 />
-              </div>
-            )}
+              ) : (
+                <span className={styles.fieldValue}>{node.fields.description || '—'}</span>
+              )}
+            </div>
 
-            {/* Goal-specific */}
-            {node.type === 'goal' && (
-              <div className={styles.fieldGroup}>
-                <span className={styles.fieldLabel}>Target Date</span>
-                {editing ? (
-                  <input
-                    className={styles.fieldInput}
-                    type="date"
-                    value={editTargetDate}
-                    onChange={(e) => setEditTargetDate(e.target.value)}
-                  />
-                ) : (
-                  <span className={styles.fieldValue}>
-                    {node.targetDate
-                      ? new Date(node.targetDate + 'T00:00:00').toLocaleDateString()
-                      : '—'}
-                  </span>
-                )}
-              </div>
-            )}
+            <div className={styles.fieldGroup}>
+              <span className={styles.fieldLabel}>Status</span>
+              {/* A client sets the status of a leaf. The server refuses to set a
+                  derived status, and its refusal shows above. */}
+              <select
+                className={styles.fieldSelect}
+                value={node.fields.status}
+                disabled={busy}
+                onChange={(e) => updateFields({ status: e.target.value as Status })}
+              >
+                {STATUSES.map((s) => (
+                  <option key={s} value={s}>{STATUS_LABELS[s]}</option>
+                ))}
+              </select>
+              <span className={styles.hint}>
+                {isLeaf
+                  ? 'This Node is a leaf, so a client sets its status.'
+                  : 'This Node has Children, so Nodoplex derives its status from the Children and the Prerequisites.'}
+                {graph.blocked.has(node.id) && ' It is blocked: a Prerequisite is neither done nor archived.'}
+              </span>
+            </div>
 
-            {/* Feature-specific */}
-            {node.type === 'feature' && (
-              <div className={styles.fieldGroup}>
-                <span className={styles.fieldLabel}>Priority</span>
-                {editing ? (
-                  <input
-                    className={styles.fieldInput}
-                    type="number"
-                    value={editPriority}
-                    onChange={(e) => setEditPriority(e.target.value)}
-                  />
-                ) : (
-                  <span className={styles.fieldValue}>{node.priority ?? '—'}</span>
-                )}
-              </div>
-            )}
-
-            {/* Requirement-specific */}
-            {node.type === 'requirement' && (
-              <div className={styles.fieldGroup}>
-                <span className={styles.fieldLabel}>Acceptance Criteria</span>
-                {editing ? (
-                  <textarea
-                    className={styles.fieldTextarea}
-                    value={editAcceptanceCriteria}
-                    onChange={(e) => setEditAcceptanceCriteria(e.target.value)}
-                  />
-                ) : (
-                  <span className={styles.fieldValue}>{node.acceptanceCriteria || '—'}</span>
-                )}
-              </div>
-            )}
-
-            {/* Task-specific */}
-            {node.type === 'task' && (
-              <div className={styles.fieldGroup}>
-                <span className={styles.fieldLabel}>Status</span>
-                {editing ? (
-                  <select
-                    className={styles.fieldSelect}
-                    value={editStatus}
-                    onChange={(e) => setEditStatus(e.target.value)}
-                  >
-                    {TASK_STATUSES.map((s) => (
-                      <option key={s} value={s}>{TASK_STATUS_LABELS[s]}</option>
-                    ))}
-                  </select>
-                ) : (
-                  <StatusBadge status={node.status} />
-                )}
-              </div>
-            )}
-
-            {/* Output-specific */}
-            {node.type === 'output' && (
-              <>
-                <div className={styles.fieldGroup}>
-                  <span className={styles.fieldLabel}>Output Type</span>
-                  {editing ? (
-                    <input className={styles.fieldInput} value={editOutputType} onChange={(e) => setEditOutputType(e.target.value)} />
-                  ) : (
-                    <span className={styles.fieldValue}>{node.outputType}</span>
+            <div className={styles.fieldGroup}>
+              <span className={styles.fieldLabel}>Assignee</span>
+              {editing ? (
+                <input
+                  className={styles.fieldInput}
+                  value={editAssignee}
+                  onChange={(e) => setEditAssignee(e.target.value)}
+                  placeholder="No assignee"
+                />
+              ) : (
+                <div className={styles.inlineRow}>
+                  <span className={styles.fieldValue}>{node.fields.assignee ?? '—'}</span>
+                  {node.fields.assignee !== userId && (
+                    <button className={styles.smallBtn} disabled={busy} onClick={() => updateFields({ assignee: userId })}>
+                      Assign to me
+                    </button>
+                  )}
+                  {node.fields.assignee && (
+                    <button className={styles.smallBtn} disabled={busy} onClick={() => updateFields({ assignee: null })}>
+                      Unassign
+                    </button>
                   )}
                 </div>
-                <div className={styles.fieldGroup}>
-                  <span className={styles.fieldLabel}>Payload</span>
-                  {node.payload ? (
-                    <pre className={`${styles.fieldValue} mono`} style={{ whiteSpace: 'pre-wrap', margin: 0 }}>
-                      {JSON.stringify(node.payload, null, 2)}
-                    </pre>
-                  ) : (
-                    <span className={styles.fieldValue}>—</span>
-                  )}
-                </div>
-              </>
-            )}
+              )}
+            </div>
+
+            <div className={styles.fieldGroup}>
+              <span className={styles.fieldLabel}>Archived mark, archived</span>
+              <span className={styles.fieldValue}>
+                {node.archivedMark ? 'Carries the archived mark' : 'No archived mark'},{' '}
+                {node.archived
+                  ? node.archivedMark
+                    ? 'so it is archived'
+                    : 'but it is archived, because each path to the Product passes through a Node with the mark'
+                  : 'not archived'}
+              </span>
+            </div>
+
+            <div className={styles.fieldGroup}>
+              <span className={styles.fieldLabel}>Watchers</span>
+              <span className={styles.fieldValue}>{node.watchers.join(', ') || 'No watchers'}</span>
+            </div>
           </div>
 
-          {/* Lineage Breadcrumb */}
-          {lineage.length > 1 && (
-            <div className={styles.section}>
-              <div className={styles.sectionTitle}>Lineage</div>
-              <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 'var(--space-1)' }}>
-                {lineage.map((ancestor, i) => (
-                  <span key={ancestor.id} style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-1)' }}>
-                    {i > 0 && <ChevronRight size={12} style={{ color: 'var(--text-muted)' }} />}
-                    <span
-                      onClick={() => ancestor.id !== nodeId && onNavigate(ancestor)}
-                      style={{
-                        fontSize: 'var(--font-xs)',
-                        color: ancestor.id === nodeId ? 'var(--text-primary)' : `var(--color-${ancestor.type})`,
-                        fontWeight: ancestor.id === nodeId ? 600 : 400,
-                        cursor: ancestor.id === nodeId ? 'default' : 'pointer',
-                      }}
-                    >
-                      {getNodeTitle(ancestor)}
-                    </span>
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Relationships */}
+          {/* Outputs */}
           <div className={styles.section}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 'var(--space-3)' }}>
+            <div className={styles.sectionTitle}>Outputs</div>
+            <div className={styles.relList}>
+              {node.fields.outputs.length === 0 && <span className={styles.emptyRel}>No Outputs</span>}
+              {node.fields.outputs.map((o, i) => (
+                <div key={i} className={styles.outputItem}>
+                  <div className={styles.inlineRow}>
+                    <span className="mono" style={{ fontSize: 'var(--font-xs)' }}>{o.outputType}</span>
+                    <span className={styles.relText}>{o.title}</span>
+                    <button
+                      className={`${styles.iconBtn} ${styles.danger}`}
+                      title="Remove Output"
+                      disabled={busy}
+                      onClick={() => updateFields({ outputs: node.fields.outputs.filter((_, j) => j !== i) })}
+                    >
+                      <Trash2 size={12} />
+                    </button>
+                  </div>
+                  {o.payload && (
+                    <pre className={`${styles.payload} mono`}>{JSON.stringify(o.payload, null, 2)}</pre>
+                  )}
+                </div>
+              ))}
+              <div className={styles.outputForm}>
+                <div className={styles.inlineRow}>
+                  <input
+                    className={styles.fieldInput}
+                    value={outputType}
+                    onChange={(e) => setOutputType(e.target.value)}
+                    placeholder="Output type, e.g. git_branch"
+                  />
+                  <input
+                    className={styles.fieldInput}
+                    value={outputTitle}
+                    onChange={(e) => setOutputTitle(e.target.value)}
+                    placeholder="Title (optional)"
+                  />
+                </div>
+                <textarea
+                  className={`${styles.fieldTextarea} mono`}
+                  value={outputPayload}
+                  onChange={(e) => setOutputPayload(e.target.value)}
+                  placeholder={'Payload (optional JSON object), e.g. {"repository": "https://github.com/d4nyll/nodoplex.git", "branch": "feat/x"}'}
+                />
+                {payload === null && <span className={styles.error}>The payload must be a JSON object</span>}
+                <button
+                  className={styles.smallBtn}
+                  onClick={addOutput}
+                  disabled={busy || !outputType || payload === null}
+                >
+                  <Plus size={12} /> Add Output
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Hierarchy */}
+          <div className={styles.section}>
+            <div className={styles.sectionHeader}>
               <div className={styles.sectionTitle} style={{ marginBottom: 0 }}>Relationships</div>
-              <button
-                onClick={() => setLinkDialogOpen(true)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 'var(--space-1)',
-                  padding: 'var(--space-1) var(--space-2)',
-                  borderRadius: 'var(--radius-md)',
-                  border: '1px solid var(--border-default)',
-                  fontSize: 'var(--font-xs)',
-                  color: 'var(--text-secondary)',
-                }}
-              >
-                <Link size={12} /> Link Node
-              </button>
-            </div>
-
-            <div style={{ marginBottom: 'var(--space-3)' }}>
-              <div style={{ fontSize: 'var(--font-xs)', fontWeight: 600, color: 'var(--text-muted)', marginBottom: 'var(--space-1)', textTransform: 'uppercase' }}>
-                Parents
-              </div>
-              <div className={styles.relList}>
-                {data.parents.length === 0 ? (
-                  <span className={styles.emptyRel}>No parents</span>
-                ) : (
-                  data.parents.map((p) => (
-                    <div key={p.id} className={styles.relItem}>
-                      <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }} onClick={() => onNavigate(p)}>
-                        <TypeBadge type={p.type} />
-                        <span>{getNodeTitle(p)}</span>
-                      </div>
-                      <button
-                        className={`${styles.iconBtn} ${styles.danger}`}
-                        title="Unlink"
-                        onClick={async (e) => {
-                          e.stopPropagation();
-                          // Determine edge type: parent->this
-                          const edgeType = EDGE_TYPE_FOR_CHILD[p.type];
-                          await api.DELETE('/namespaces/{namespace}/edges', {
-                            params: { path: { namespace: NAMESPACE } },
-                            body: { sourceId: p.id, targetId: nodeId, type: edgeType },
-                          });
-                          reload();
-                          onUpdated();
-                        }}
-                      >
-                        <Unlink size={12} />
-                      </button>
-                    </div>
-                  ))
+              <div className={styles.inlineRow}>
+                {CHILD_TYPE[node.type] && (
+                  <button className={styles.smallBtn} onClick={() => openCreateDialog(node)}>
+                    <Plus size={12} /> New {NODE_TYPE_LABELS[CHILD_TYPE[node.type]!]}
+                  </button>
                 )}
+                <button className={styles.smallBtn} onClick={() => setLinkDialogOpen(true)}>
+                  <Link size={12} /> Link Node
+                </button>
               </div>
             </div>
 
-            <div>
-              <div style={{ fontSize: 'var(--font-xs)', fontWeight: 600, color: 'var(--text-muted)', marginBottom: 'var(--space-1)', textTransform: 'uppercase' }}>
-                Children
-              </div>
-              <div className={styles.relList}>
-                {data.children.length === 0 ? (
-                  <span className={styles.emptyRel}>No children</span>
-                ) : (
-                  data.children.map((c) => (
-                    <div key={c.id} className={styles.relItem}>
-                      <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }} onClick={() => onNavigate(c)}>
-                        <TypeBadge type={c.type} />
-                        <span>{getNodeTitle(c)}</span>
-                      </div>
-                      <button
-                        className={`${styles.iconBtn} ${styles.danger}`}
-                        title="Unlink"
-                        onClick={async (e) => {
-                          e.stopPropagation();
-                          const edgeType = EDGE_TYPE_FOR_CHILD[node.type];
-                          await api.DELETE('/namespaces/{namespace}/edges', {
-                            params: { path: { namespace: NAMESPACE } },
-                            body: { sourceId: nodeId, targetId: c.id, type: edgeType },
-                          });
-                          reload();
-                          onUpdated();
-                        }}
-                      >
-                        <Unlink size={12} />
-                      </button>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
+            <RelationList
+              title="Parents (with the priority of this Node under each)"
+              items={parents}
+              emptyText="No Parents"
+              removeTitle="Delete the Hierarchical Edge"
+              onNavigate={onNavigate}
+              onRemove={(item) => deleteEdge(item.edge)}
+              extra={(item) => priorityEditor(item.edge)}
+            />
+            <RelationList
+              title="Children, by priority (lower first)"
+              items={children}
+              emptyText="No Children, so this Node is a leaf"
+              removeTitle="Delete the Hierarchical Edge"
+              onNavigate={onNavigate}
+              onRemove={(item) => deleteEdge(item.edge)}
+              extra={(item, i) => (
+                <>
+                  {priorityEditor(item.edge)}
+                  <button
+                    className={styles.iconBtn}
+                    title="Move up"
+                    disabled={busy || i === 0}
+                    onClick={() => moveChild(i, -1)}
+                  >
+                    <ArrowUp size={12} />
+                  </button>
+                  <button
+                    className={styles.iconBtn}
+                    title="Move down"
+                    disabled={busy || i === children.length - 1}
+                    onClick={() => moveChild(i, 1)}
+                  >
+                    <ArrowDown size={12} />
+                  </button>
+                </>
+              )}
+            />
           </div>
 
           {/* Dependencies */}
           <div className={styles.section}>
             <div className={styles.sectionTitle}>Dependencies</div>
-            <DependencyList
-              title="Depends on"
-              nodes={dependencies}
-              emptyText="No dependencies"
+            <RelationList
+              title="Prerequisites (this Node depends on)"
+              items={prerequisites}
+              emptyText="No Prerequisites"
+              removeTitle="Delete the Dependency Edge"
               onNavigate={onNavigate}
-              onRemove={(n) => removeDependency(nodeId, n.id)}
+              onRemove={(item) => deleteEdge(item.edge)}
             />
-            <DependencyList
-              title="Dependents"
-              nodes={dependents}
-              emptyText="No dependents"
+            <RelationList
+              title="Dependents (depend on this Node)"
+              items={dependents}
+              emptyText="No Dependents"
+              removeTitle="Delete the Dependency Edge"
               onNavigate={onNavigate}
-              onRemove={(n) => removeDependency(n.id, nodeId)}
+              onRemove={(item) => deleteEdge(item.edge)}
             />
           </div>
         </div>
 
         {editing && (
           <div className={styles.footer}>
-            <button className={styles.cancelBtn} onClick={() => { setEditing(false); reload(); }}>
+            <button className={styles.cancelBtn} onClick={() => setEditing(false)}>
               Cancel
             </button>
-            <button className={styles.saveBtn} onClick={handleSave} disabled={saving}>
-              {saving ? 'Saving...' : 'Save'}
+            <button className={styles.saveBtn} onClick={handleSave} disabled={busy || !editTitle.trim()}>
+              {busy ? 'Saving...' : 'Save'}
             </button>
           </div>
         )}
@@ -574,8 +645,8 @@ export function DetailPanel({ nodeId, onClose, onDeleted, onUpdated, onNavigate 
         <LinkNodeDialog
           open={linkDialogOpen}
           onOpenChange={setLinkDialogOpen}
-          sourceNode={node}
-          onLinked={() => { reload(); onUpdated(); }}
+          node={node}
+          onLinked={refresh}
         />
       )}
     </>

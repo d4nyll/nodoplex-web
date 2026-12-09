@@ -11,6 +11,12 @@
   border-left: 3px solid transparent;
 }
 
+.product {
+  background: var(--color-product-bg);
+  color: var(--color-product);
+  border-left-color: var(--color-product);
+}
+
 .vision {
   background: var(--color-vision-bg);
   color: var(--color-vision);
@@ -41,8 +47,8 @@
   border-left-color: var(--color-task);
 }
 
-.output {
-  background: var(--color-output-bg);
-  color: var(--color-output);
-  border-left-color: var(--color-output);
+.subtask {
+  background: var(--color-subtask-bg);
+  color: var(--color-subtask);
+  border-left-color: var(--color-subtask);
 }

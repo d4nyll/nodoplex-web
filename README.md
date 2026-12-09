@@ -5,9 +5,11 @@
 The app reads these environment variables when it starts or builds, from the shell or from an `.env.local` file. Vite gives the app only the variables whose names start with `NODOPLEX_` (set by `envPrefix` in `vite.config.ts`):
 
 - `NODOPLEX_API_URL`: the base URL of the Nodoplex API. Defaults to `http://localhost:8080`.
-- `NODOPLEX_NAMESPACE`: the Nodoplex namespace that every API request and the activity stream use. Defaults to `default`. The value may contain only ASCII letters, digits, `-`, `_`, `:` and `.`, and can't start or end with `.`; the API rejects any other namespace with 400. The app shows no nodes from other namespaces.
+- `NODOPLEX_USER_ID`: the user ID that the app sends with each request until a user sets another one in the sidebar. The app keeps the user ID that a user sets in local storage. With no value, the app asks for a user ID before it sends a request.
 
-For example, `NODOPLEX_NAMESPACE=acme npm run dev` runs the app against the `acme` namespace.
+For example, `NODOPLEX_USER_ID=alice npm run dev` runs the app as the user `alice`.
+
+The sidebar selects the Product. The app keeps the selected Product in local storage.
 
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 

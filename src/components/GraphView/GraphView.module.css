@@ -58,7 +58,7 @@
   border-color: var(--text-muted);
 }
 
-.truncationMsg {
+.legend {
   font-size: var(--font-xs);
   color: var(--text-muted);
   margin-left: auto;
@@ -120,4 +120,86 @@
 
 .nodePickerInput:focus {
   border-color: var(--color-goal);
+}
+
+.error {
+  color: var(--color-status-blocked);
+  font-size: var(--font-sm);
+}
+
+.rearrangeBtn {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  font-size: var(--font-sm);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.rearrangeBtn:hover {
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+}
+
+.edgeBar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  font-size: var(--font-sm);
+}
+
+.edgeText {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.edgeDeleteBtn {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-status-blocked);
+  color: white;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.edgeCloseBtn {
+  display: flex;
+  color: var(--text-secondary);
+}
+
+.searchResults {
+  position: absolute;
+  top: 100%;
+  left: 60px;
+  min-width: 200px;
+  max-height: 200px;
+  overflow-y: auto;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  z-index: 20;
+}
+
+.searchItem {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--font-sm);
+  cursor: pointer;
+}
+
+.searchItem:hover {
+  background: var(--bg-secondary);
 }

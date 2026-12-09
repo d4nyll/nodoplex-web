@@ -1,14 +1,20 @@
-import { useState, useCallback } from 'react';
+import { useState } from 'react';
 import {
+  shortTitle,
   api,
-  NAMESPACE,
-  NODE_TYPES,
-  NODE_TYPE_LABELS,
-  type NodeType,
+  errorText,
+  optionalInt,
+  unwrap,
+  userHeader,
+  type Change,
   type ChangeEntry,
+  type Edge,
+  type Node,
 } from '../../api/client';
 import { TypeBadge } from '../common/TypeBadge';
-import { useSSE, type SSEStatus } from '../../hooks/useSSE';
+import { useAppContext } from '../Layout/AppContext';
+import { useSubscription, type SubscriptionStatus } from '../../hooks/useSubscription';
+import { FilterGroupsEditor } from './FilterGroupsEditor';
 import styles from './ActivityFeed.module.css';
 
 function formatTime(ts: string): string {
@@ -16,200 +22,323 @@ function formatTime(ts: string): string {
   return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 }
 
-export function ActivityFeed() {
-  // SSE
-  const [sseEnabled, setSSEEnabled] = useState(true);
-  const [sseTypeFilters, setSSETypeFilters] = useState<NodeType[]>([]);
-  const { status, events, clearEvents } = useSSE({
-    typeFilters: sseTypeFilters,
-    enabled: sseEnabled,
-  });
+const KIND_LABELS: Record<Change['kind'], string> = {
+  creation: 'created',
+  update: 'updated',
+  deletion: 'deleted',
+};
 
-  // Polling
-  const [pollType, setPollType] = useState<NodeType>('task');
-  const [pollSince, setPollSince] = useState('');
-  const [pollResults, setPollResults] = useState<ChangeEntry[]>([]);
-  const [pollLoading, setPollLoading] = useState(false);
-  const [pollNextSince, setPollNextSince] = useState<number | undefined>();
+function show(value: unknown): string {
+  if (value === undefined) return '(none)';
+  return typeof value === 'string' ? value : JSON.stringify(value);
+}
 
-  const toggleSSEType = (type: NodeType) => {
-    setSSETypeFilters((prev) =>
-      prev.includes(type) ? prev.filter((t) => t !== type) : [...prev, type],
+// What changed between the Node before and the Node after an update
+function nodeDiff(before: Node, after: Node): string {
+  const parts: string[] = [];
+  for (const key of ['title', 'description', 'status', 'assignee'] as const) {
+    if (before.fields[key] !== after.fields[key]) {
+      parts.push(`${key}: ${show(before.fields[key])} → ${show(after.fields[key])}`);
+    }
+  }
+  if (JSON.stringify(before.fields.outputs) !== JSON.stringify(after.fields.outputs)) {
+    parts.push(`outputs: ${before.fields.outputs.length} → ${after.fields.outputs.length}`);
+  }
+  if (before.archivedMark !== after.archivedMark) parts.push(`archived mark: ${before.archivedMark} → ${after.archivedMark}`);
+  if (before.archived !== after.archived) parts.push(`archived: ${before.archived} → ${after.archived}`);
+  // The rest of the state of a Node is the Edges that point from it
+  return parts.length > 0 ? parts.join('; ') : 'its Edges changed';
+}
+
+function ChangeSummary({ change }: { change: Change }) {
+  const { graph } = useAppContext();
+  const kind = <span className={`${styles.eventAction} ${styles[change.kind]}`}>{KIND_LABELS[change.kind]}</span>;
+
+  if (change.entity === 'node') {
+    const before = change.before as Node | undefined;
+    const after = change.after as Node | undefined;
+    const node = (after ?? before)!;
+    return (
+      <>
+        {kind}
+        <TypeBadge type={node.type} />
+        <span className={styles.eventNodeTitle}>{shortTitle(node.fields.title)}</span>
+        {before && after && <span className={styles.diff}>{nodeDiff(before, after)}</span>}
+      </>
     );
+  }
+
+  const before = change.before as Edge | undefined;
+  const after = change.after as Edge | undefined;
+  const edge = (after ?? before)!;
+  const title = (id: string) => shortTitle(graph.byId.get(id)?.fields.title ?? `${id.slice(0, 8)}...`);
+  return (
+    <>
+      {kind}
+      <span className={styles.edgeKind}>{edge.kind} Edge</span>
+      <span className={styles.eventNodeTitle}>
+        {title(edge.tailId)} → {title(edge.headId)}
+      </span>
+      {before && after && before.priority !== after.priority && (
+        <span className={styles.diff}>priority: {before.priority} → {after.priority}</span>
+      )}
+    </>
+  );
+}
+
+// One change. Click it to see the Node or the Edge before and after the change.
+function ChangeLine({ change }: { change: Change }) {
+  return (
+    <details>
+      <summary className={styles.changeLine}>
+        <ChangeSummary change={change} />
+      </summary>
+      <div className={styles.changeDetail}>
+        <div>
+          <div className={styles.filterLabel}>before</div>
+          <pre className="mono">{change.before ? JSON.stringify(change.before, null, 2) : '(none: a creation)'}</pre>
+        </div>
+        <div>
+          <div className={styles.filterLabel}>after</div>
+          <pre className="mono">{change.after ? JSON.stringify(change.after, null, 2) : '(none: a deletion)'}</pre>
+        </div>
+      </div>
+    </details>
+  );
+}
+
+function ChangeEntryItem({ entry }: { entry: ChangeEntry }) {
+  return (
+    <div className={styles.eventItem}>
+      <div className={styles.entryHeader}>
+        <span className={styles.eventTime}>{formatTime(entry.time)}</span>
+        <span className={styles.entryUser}>{entry.userId}</span>
+        <span className={styles.eventChangeId}>#{entry.changeId}</span>
+      </div>
+      {entry.changes.map((change, i) => (
+        <ChangeLine key={i} change={change} />
+      ))}
+    </div>
+  );
+}
+
+const statusLabel: Record<SubscriptionStatus, string> = {
+  disconnected: 'Disconnected',
+  connecting: 'Connecting...',
+  connected: 'Connected',
+  reconnecting: 'Reconnecting...',
+  ended: 'Ended',
+};
+
+export function ActivityFeed() {
+  const { slug: sidebarSlug } = useAppContext();
+
+  // The Product whose Changefeed this page reads. A deleted Product isn't in
+  // the sidebar, but its Changefeed stays readable for a time.
+  const [slug, setSlug] = useState(sidebarSlug);
+  const [latestChangeId, setLatestChangeId] = useState<number | undefined>();
+  const [latestError, setLatestError] = useState('');
+
+  const readLatest = async () => {
+    setLatestError('');
+    try {
+      const result = await unwrap(
+        api.GET('/products/{slug}/latest-change-id', { params: { path: { slug }, header: userHeader() } }),
+      );
+      setLatestChangeId(result.latestChangeId);
+    } catch (err) {
+      setLatestError(errorText(err));
+    }
   };
 
-  const handlePoll = useCallback(async () => {
+  // The JSON text of the filter groups of both the subscription and the
+  // poll, or '' for the default filter group
+  const [filterGroups, setFilterGroups] = useState('');
+
+  // Subscription
+  const [liveEnabled, setLiveEnabled] = useState(true);
+  const [liveStartText, setLiveStartText] = useState('');
+  const [liveStart, setLiveStart] = useState<number | undefined>();
+  const { status, entries, error: liveError, clearEntries, lastChangeId } = useSubscription({
+    slug,
+    filterGroups,
+    startChangeId: liveStart,
+    enabled: liveEnabled,
+  });
+
+  const connect = () => {
+    setLiveStart(optionalInt(liveStartText));
+    setLiveEnabled(true);
+  };
+  const disconnect = () => {
+    setLiveEnabled(false);
+    // Store the Change ID of the last Change Entry, to continue from it
+    const stored = lastChangeId ?? liveStart;
+    if (stored !== undefined) setLiveStartText(String(stored));
+  };
+
+  // Poll
+  const [pollStart, setPollStart] = useState('0');
+  const [pollLimit, setPollLimit] = useState('50');
+  const [pollResults, setPollResults] = useState<ChangeEntry[]>([]);
+  const [pollLoading, setPollLoading] = useState(false);
+  const [pollError, setPollError] = useState('');
+  const [pollLatest, setPollLatest] = useState<number | undefined>();
+  const [pollNext, setPollNext] = useState<number | undefined>();
+
+  const handlePoll = async () => {
     setPollLoading(true);
+    setPollError('');
+    const limit = Number(pollLimit);
     try {
-      const { data } = await api.GET('/namespaces/{namespace}/changes', {
-        params: {
-          path: { namespace: NAMESPACE },
-          query: {
-            type: pollType,
-            since: pollSince ? Number(pollSince) : undefined,
-            limit: 50,
+      const page = await unwrap(
+        api.GET('/products/{slug}/poll', {
+          params: {
+            path: { slug },
+            header: userHeader(),
+            query: { startChangeId: Number(pollStart), limit, filterGroups: filterGroups || undefined },
           },
-        },
-      });
-      if (data) {
-        setPollResults(data.changes);
-        setPollNextSince(data.nextSince);
-      }
-    } catch {
-      // silently handle
+        }),
+      );
+      setPollResults(page.changeEntries);
+      setPollLatest(page.latestChangeId);
+      // Store the Change ID of the last Change Entry. After the last page,
+      // store the latest Change ID, so the next poll skips the Change Entries
+      // that didn't match the filters.
+      const last = page.changeEntries[page.changeEntries.length - 1];
+      setPollNext(page.changeEntries.length < limit || !last ? page.latestChangeId : last.changeId);
+    } catch (err) {
+      setPollError(errorText(err));
     } finally {
       setPollLoading(false);
     }
-  }, [pollType, pollSince]);
-
-  const statusLabel: Record<SSEStatus, string> = {
-    disconnected: 'Disconnected',
-    connecting: 'Connecting...',
-    connected: 'Connected',
-    error: 'Reconnecting...',
   };
 
   return (
     <div className={styles.wrapper}>
-      {/* SSE Live Feed */}
+      <div className={styles.section}>
+        <div className={styles.pollForm}>
+          <span className={styles.pollLabel}>Changefeed of Product:</span>
+          {/* Commit on blur, so each keystroke doesn't open a new subscription */}
+          <input
+            key={slug}
+            className={styles.pollInput}
+            style={{ width: 280 }}
+            defaultValue={slug}
+            onBlur={(e) => e.target.value !== slug && setSlug(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+          />
+          <button className={styles.toggleBtn} onClick={readLatest}>Read latest Change ID</button>
+          {latestChangeId !== undefined && <span className={styles.statusText}>Latest Change ID: {latestChangeId}</span>}
+        </div>
+        {latestError && <div className={styles.error}>{latestError}</div>}
+      </div>
+
+      <FilterGroupsEditor applied={filterGroups} onApply={setFilterGroups} />
+
+      {/* Subscription */}
       <div className={styles.section}>
         <div className={styles.sectionHeader}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
-            <span className={styles.sectionTitle}>Live Changes (SSE)</span>
+            <span className={styles.sectionTitle}>Live Changes (Subscribe)</span>
             <span className={`${styles.statusDot} ${styles[status]}`} />
             <span className={styles.statusText}>{statusLabel[status]}</span>
+            {lastChangeId !== undefined && (
+              <span className={styles.statusText}>Stored Change ID: {lastChangeId}</span>
+            )}
           </div>
           <div className={styles.controls}>
-            {events.length > 0 && (
-              <button className={styles.clearBtn} onClick={clearEvents}>Clear</button>
+            {entries.length > 0 && (
+              <button className={styles.clearBtn} onClick={clearEntries}>Clear</button>
             )}
-            <button
-              className={styles.toggleBtn}
-              onClick={() => setSSEEnabled((e) => !e)}
-            >
-              {sseEnabled ? 'Disconnect' : 'Connect'}
+            {!liveEnabled && (
+              <>
+                <span className={styles.pollLabel}>Start Change ID:</span>
+                <input
+                  className={styles.pollInput}
+                  type="number"
+                  min={0}
+                  value={liveStartText}
+                  onChange={(e) => setLiveStartText(e.target.value)}
+                  placeholder="latest"
+                  title="Exclusive. Empty: start at the latest Change ID"
+                />
+              </>
+            )}
+            <button className={styles.toggleBtn} onClick={liveEnabled ? disconnect : connect}>
+              {liveEnabled ? 'Disconnect' : 'Connect'}
             </button>
           </div>
         </div>
 
-        {sseEnabled && (
-          <div className={styles.typeFilters}>
-            <span style={{ fontSize: '10px', color: 'var(--text-muted)', marginRight: 'var(--space-1)' }}>Filter:</span>
-            {sseTypeFilters.length === 0 && (
-              <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>All types</span>
-            )}
-            {NODE_TYPES.map((t) => (
-              <button
-                key={t}
-                className={`${styles.typeChip} ${sseTypeFilters.includes(t) ? styles.active : ''}`}
-                onClick={() => toggleSSEType(t)}
-                style={{
-                  background: sseTypeFilters.includes(t) ? `var(--color-${t}-bg)` : 'transparent',
-                  color: `var(--color-${t})`,
-                  borderColor: sseTypeFilters.includes(t) ? `var(--color-${t})` : 'var(--border-default)',
-                }}
-              >
-                {NODE_TYPE_LABELS[t]}
-              </button>
-            ))}
-          </div>
-        )}
+        {liveError && <div className={styles.error}>{liveError}</div>}
 
         <div className={styles.eventList}>
-          {events.length === 0 ? (
+          {entries.length === 0 ? (
             <div className={styles.emptyEvents}>
-              {sseEnabled
-                ? 'Waiting for changes...'
-                : 'Click Connect to start receiving live changes'}
+              {status === 'ended'
+                ? 'The subscription ended. Click Disconnect, then Connect, to subscribe again.'
+                : liveEnabled
+                  ? 'Waiting for changes...'
+                  : 'Click Connect to subscribe. Disconnect stores the last Change ID, so Connect continues from it.'}
             </div>
           ) : (
-            events.map((evt, i) => (
-              <div key={`${evt.changeId}-${i}`} className={styles.eventItem}>
-                <span className={styles.eventTime}>{formatTime(evt.timestamp)}</span>
-                <span className={`${styles.eventAction} ${styles[evt.action]}`}>
-                  {evt.action}
-                </span>
-                <div className={styles.eventBody}>
-                  <TypeBadge type={evt.nodeType as NodeType} />
-                  <span className={styles.eventNodeTitle}>
-                    {evt.node && typeof evt.node === 'object' && 'title' in evt.node
-                      ? String(evt.node.title)
-                      : evt.nodeId.slice(0, 8) + '...'}
-                  </span>
-                </div>
-                <span className={styles.eventChangeId}>#{evt.changeId}</span>
-              </div>
-            ))
+            entries.map((entry) => <ChangeEntryItem key={entry.changeId} entry={entry} />)
           )}
         </div>
       </div>
 
-      {/* Poll Changes */}
+      {/* Poll */}
       <div className={styles.section}>
         <div className={styles.sectionHeader}>
           <span className={styles.sectionTitle}>Poll Changes</span>
+          {pollLatest !== undefined && (
+            <span className={styles.statusText}>Latest Change ID in the response: {pollLatest}</span>
+          )}
         </div>
 
         <div className={styles.pollForm}>
-          <span className={styles.pollLabel}>Type:</span>
-          <select
-            className={styles.pollSelect}
-            value={pollType}
-            onChange={(e) => setPollType(e.target.value as NodeType)}
-          >
-            {NODE_TYPES.map((t) => (
-              <option key={t} value={t}>{NODE_TYPE_LABELS[t]}</option>
-            ))}
-          </select>
-          <span className={styles.pollLabel}>Since ID:</span>
+          <span className={styles.pollLabel}>Start Change ID (exclusive):</span>
           <input
             className={styles.pollInput}
-            value={pollSince}
-            onChange={(e) => setPollSince(e.target.value)}
-            placeholder="0"
+            type="number"
+            min={0}
+            value={pollStart}
+            onChange={(e) => setPollStart(e.target.value)}
           />
-          <button
-            className={styles.pollBtn}
-            onClick={handlePoll}
-            disabled={pollLoading}
-          >
+          <span className={styles.pollLabel}>Limit:</span>
+          <input
+            className={styles.pollInput}
+            type="number"
+            min={1}
+            max={1000}
+            value={pollLimit}
+            onChange={(e) => setPollLimit(e.target.value)}
+          />
+          <button className={styles.pollBtn} onClick={handlePoll} disabled={pollLoading}>
             {pollLoading ? 'Fetching...' : 'Fetch'}
           </button>
-          {pollNextSince != null && (
+          {pollNext !== undefined && (
             <button
               className={styles.clearBtn}
-              onClick={() => setPollSince(String(pollNextSince))}
-              title="Use nextSince as the new since value"
+              onClick={() => setPollStart(String(pollNext))}
+              title="Use the stored Change ID as the start Change ID of the next poll"
               style={{ whiteSpace: 'nowrap' }}
             >
-              Next →
+              Continue from stored Change ID {pollNext}
             </button>
           )}
         </div>
 
+        {pollError && <div className={styles.error}>{pollError}</div>}
+
         <div className={styles.eventList}>
           {pollResults.length === 0 ? (
             <div className={styles.emptyEvents}>
-              Enter a changeId and click Fetch to see changes
+              No Change Entries. Enter a start Change ID and click Fetch.
             </div>
           ) : (
-            pollResults.map((entry) => (
-              <div key={entry.changeId} className={styles.eventItem}>
-                <span className={styles.eventTime}>{formatTime(entry.timestamp)}</span>
-                <span className={`${styles.eventAction} ${styles[entry.action]}`}>
-                  {entry.action}
-                </span>
-                <div className={styles.eventBody}>
-                  <TypeBadge type={entry.nodeType} />
-                  <span className={styles.eventNodeTitle}>
-                    {entry.node && 'title' in entry.node
-                      ? String(entry.node.title)
-                      : entry.nodeId.slice(0, 8) + '...'}
-                  </span>
-                </div>
-                <span className={styles.eventChangeId}>#{entry.changeId}</span>
-              </div>
-            ))
+            pollResults.map((entry) => <ChangeEntryItem key={entry.changeId} entry={entry} />)
           )}
         </div>
       </div>
