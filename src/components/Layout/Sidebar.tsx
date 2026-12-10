@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useTheme } from '../../hooks/useTheme';
 import { shortTitle, type Node } from '../../api/client';
+import { OperationsWidget } from './OperationsWidget';
 import styles from './Sidebar.module.css';
 
 interface SidebarProps {
@@ -145,6 +146,10 @@ export function Sidebar({
           </NavLink>
         ))}
       </nav>
+
+      <div className={styles.operations}>
+        <OperationsWidget />
+      </div>
 
       <div className={styles.footer}>
         <button

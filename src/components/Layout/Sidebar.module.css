@@ -225,3 +225,7 @@
   color: var(--text-secondary);
   cursor: pointer;
 }
+
+.sidebar.collapsed .operations {
+  display: none;
+}

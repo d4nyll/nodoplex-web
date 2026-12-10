@@ -1,9 +1,11 @@
 import createClient from 'openapi-fetch';
 import type { paths, components } from './schema';
+import { recordOperations } from './operations';
 
 export const API_BASE: string = import.meta.env.NODOPLEX_API_URL ?? 'http://localhost:8080';
 
 export const api = createClient<paths>({ baseUrl: API_BASE });
+api.use(recordOperations);
 
 // ── Convenience type aliases ──────────────────────────────────
 export type NodeType = components['schemas']['NodeType'];
