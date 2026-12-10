@@ -16,6 +16,7 @@ import {
 import {
   shortTitle,
   api,
+  ApiError,
   errorText,
   unwrap,
   userHeader,
@@ -32,6 +33,7 @@ import { TypeBadge } from '../common/TypeBadge';
 import { CopyButton } from '../common/CopyButton';
 import { StatusBadge, BlockedBadge, ArchivedBadge } from '../common/StatusBadge';
 import { LinkNodeDialog } from '../NodeForm/LinkNodeDialog';
+import { CascadeDeleteDialog } from './CascadeDeleteDialog';
 import { useAppContext } from './AppContext';
 import styles from './DetailPanel.module.css';
 
@@ -116,6 +118,9 @@ export function DetailPanel({ nodeId, onClose, onNavigate }: DetailPanelProps) {
   const [error, setError] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [linkDialogOpen, setLinkDialogOpen] = useState(false);
+  // True after the server refuses a delete with has_incoming_edges
+  const [cascadeOffered, setCascadeOffered] = useState(false);
+  const [cascadeOpen, setCascadeOpen] = useState(false);
 
   // Edit state
   const [editTitle, setEditTitle] = useState('');
@@ -133,6 +138,7 @@ export function DetailPanel({ nodeId, onClose, onNavigate }: DetailPanelProps) {
     setPrevNodeId(nodeId);
     setEditing(false);
     setConfirmDelete(false);
+    setCascadeOffered(false);
     setError('');
   }
 
@@ -301,15 +307,20 @@ export function DetailPanel({ nodeId, onClose, onNavigate }: DetailPanelProps) {
     );
 
   const handleDelete = async () => {
+    let refusedForEdges = false;
     const deleted = await write(() =>
       unwrap(
         api.DELETE('/products/{slug}/nodes/{id}', {
           params: { path, header: userHeader(), query: { version: node.version } },
         }),
-      ),
+      ).catch((err) => {
+        refusedForEdges = err instanceof ApiError && err.code === 'has_incoming_edges';
+        throw err;
+      }),
     );
     if (deleted) onClose();
     else setConfirmDelete(false);
+    setCascadeOffered(refusedForEdges);
   };
 
   return (
@@ -363,6 +374,11 @@ export function DetailPanel({ nodeId, onClose, onNavigate }: DetailPanelProps) {
 
         <div className={styles.body}>
           {error && <div className={styles.error}>{error}</div>}
+          {cascadeOffered && (
+            <button className={styles.cascadeBtn} onClick={() => setCascadeOpen(true)}>
+              Cascade delete: delete this Node and everything below it
+            </button>
+          )}
 
           {confirmDelete && (
             <div className={styles.deleteConfirm}>
@@ -649,6 +665,14 @@ export function DetailPanel({ nodeId, onClose, onNavigate }: DetailPanelProps) {
           onLinked={refresh}
         />
       )}
+      <CascadeDeleteDialog
+        open={cascadeOpen}
+        onOpenChange={setCascadeOpen}
+        slug={slug}
+        node={node}
+        onDeleted={onClose}
+        onProgress={refresh}
+      />
     </>
   );
 }
