@@ -21,7 +21,6 @@ import { LayoutGrid, Trash2, X } from 'lucide-react';
 import {
   shortTitle,
   api,
-  errorText,
   listAllNodes,
   unwrap,
   userHeader,
@@ -37,6 +36,7 @@ import { useAppContext } from '../Layout/AppContext';
 import { CustomNode, type CustomNodeData } from './CustomNode';
 import { getLayoutedElements, placeNewNodes, HANDLE } from './layout';
 import styles from './GraphView.module.css';
+import { ErrorMessage } from '../common/ErrorMessage';
 
 type ScopeMode = 'all' | 'subtree' | 'neighborhood';
 
@@ -63,7 +63,7 @@ export function GraphView({ onSelectNode, selectedNodeId }: GraphViewProps) {
   const { graph, graphLoading, graphError, slug, includeArchived, refresh, openCreateDialog } = useAppContext();
   const [rfNodes, setRfNodes, onNodesChange] = useNodesState<RFNode>([]);
   const [rfEdges, setRfEdges, onEdgesChange] = useEdgesState<RFEdge>([]);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<unknown>(null);
 
   // Scoping
   const [scopeMode, setScopeMode] = useState<ScopeMode>('all');
@@ -93,7 +93,7 @@ export function GraphView({ onSelectNode, selectedNodeId }: GraphViewProps) {
         const ids = new Set([focalNodeId, ...descendants.map((n) => n.id), ...ancestors.map((n) => n.id)]);
         setScope({ key: `${scopeMode}:${focalNodeId}`, ids });
       },
-      (err) => current && setError(errorText(err)),
+      (err) => current && setError(err),
     );
     return () => {
       current = false;
@@ -209,7 +209,7 @@ export function GraphView({ onSelectNode, selectedNodeId }: GraphViewProps) {
   // An Edge write sends the version of the Tail Node
   const deleteSelectedEdge = async () => {
     if (!selectedEdge) return;
-    setError('');
+    setError(null);
     try {
       await unwrap(
         api.DELETE('/products/{slug}/edges/{id}', {
@@ -222,7 +222,7 @@ export function GraphView({ onSelectNode, selectedNodeId }: GraphViewProps) {
       );
       setSelectedEdgeId(null);
     } catch (err) {
-      setError(errorText(err));
+      setError(err);
     }
     refresh();
   };
@@ -247,7 +247,7 @@ export function GraphView({ onSelectNode, selectedNodeId }: GraphViewProps) {
       const sourceIsChild = hierarchical && PARENT_TYPE[source.type] === target.type;
       const tail = hierarchical && !sourceIsChild ? target : source;
       const head = hierarchical && !sourceIsChild ? source : target;
-      setError('');
+      setError(null);
       try {
         await unwrap(
           api.POST('/products/{slug}/edges', {
@@ -261,7 +261,7 @@ export function GraphView({ onSelectNode, selectedNodeId }: GraphViewProps) {
           }),
         );
       } catch (err) {
-        setError(errorText(err));
+        setError(err);
       }
       refresh();
     },
@@ -378,7 +378,7 @@ export function GraphView({ onSelectNode, selectedNodeId }: GraphViewProps) {
         </span>
       </div>
 
-      {(error || graphError) && <div className={styles.error}>{error || graphError}</div>}
+      {(error ?? graphError) != null && <ErrorMessage className={styles.error} error={error ?? graphError} />}
 
       {selectedEdge && (
         <div className={styles.edgeBar}>

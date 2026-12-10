@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
-import { api, errorText, unwrap, userHeader } from '../../api/client';
+import { api, unwrap, userHeader } from '../../api/client';
 import styles from './CreateNodeDialog.module.css';
+import { ErrorMessage } from '../common/ErrorMessage';
 
 interface CreateProductDialogProps {
   open: boolean;
@@ -15,11 +16,11 @@ export function CreateProductDialog({ open, onOpenChange, onCreated }: CreatePro
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<unknown>(null);
 
   const handleSubmit = async () => {
     setSubmitting(true);
-    setError('');
+    setError(null);
     try {
       // The server checks the slug, so its refusal shows the rules
       await unwrap(
@@ -31,7 +32,7 @@ export function CreateProductDialog({ open, onOpenChange, onCreated }: CreatePro
       onOpenChange(false);
       onCreated(slug);
     } catch (err) {
-      setError(errorText(err));
+      setError(err);
     } finally {
       setSubmitting(false);
     }
@@ -83,7 +84,7 @@ export function CreateProductDialog({ open, onOpenChange, onCreated }: CreatePro
             </div>
           </div>
 
-          {error && <div className={styles.error}>{error}</div>}
+          {error != null && <ErrorMessage className={styles.error} error={error} />}
 
           <div className={styles.footer}>
             <Dialog.Close asChild>

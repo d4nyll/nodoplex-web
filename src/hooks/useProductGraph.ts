@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { api, errorText, listAllNodes, unwrap, userHeader, type Edge, type Node } from '../api/client';
+import { api, listAllNodes, unwrap, userHeader, type Edge, type Node } from '../api/client';
 
 export interface ProductGraph {
   // Every Node that the read returned, the Node that changed last first
@@ -61,7 +61,7 @@ async function loadGraph(slug: string, includeArchived: boolean): Promise<Produc
 export function useProductGraph(slug: string, includeArchived: boolean, refreshKey: number) {
   const [graph, setGraph] = useState<ProductGraph>(EMPTY_GRAPH);
   const [loading, setLoading] = useState(slug !== '');
-  const [error, setError] = useState('');
+  const [error, setError] = useState<unknown>(null);
 
   // Show loading whenever a read starts; the read effect clears it. Drop the
   // Nodes of another Product at once, but keep the old graph on a refresh.
@@ -74,7 +74,7 @@ export function useProductGraph(slug: string, includeArchived: boolean, refreshK
     if (slug !== prevSlug) {
       setPrevSlug(slug);
       setGraph(EMPTY_GRAPH);
-      setError('');
+      setError(null);
     }
   }
 
@@ -86,9 +86,9 @@ export function useProductGraph(slug: string, includeArchived: boolean, refreshK
         (g) => {
           if (!current) return;
           setGraph(g);
-          setError('');
+          setError(null);
         },
-        (err) => current && setError(errorText(err)),
+        (err) => current && setError(err),
       )
       .finally(() => current && setLoading(false));
     return () => {

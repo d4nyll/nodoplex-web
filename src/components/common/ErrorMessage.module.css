@@ -1,0 +1,34 @@
+.box {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--color-status-blocked);
+  border-radius: var(--radius-md);
+  background: var(--color-status-blocked-bg);
+  font-size: var(--font-sm);
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  color: var(--color-status-blocked);
+}
+
+.icon {
+  flex-shrink: 0;
+}
+
+.code {
+  font-family: var(--font-mono);
+  font-size: var(--font-xs);
+  color: var(--text-muted);
+}
+
+.message {
+  color: var(--text-primary);
+}

@@ -2,7 +2,6 @@ import { useState } from 'react';
 import {
   shortTitle,
   api,
-  errorText,
   optionalInt,
   unwrap,
   userHeader,
@@ -16,6 +15,7 @@ import { useAppContext } from '../Layout/AppContext';
 import { useSubscription, type SubscriptionStatus } from '../../hooks/useSubscription';
 import { FilterGroupsEditor } from './FilterGroupsEditor';
 import styles from './ActivityFeed.module.css';
+import { ErrorMessage } from '../common/ErrorMessage';
 
 function formatTime(ts: string): string {
   const d = new Date(ts);
@@ -137,17 +137,17 @@ export function ActivityFeed() {
   // the sidebar, but its Changefeed stays readable for a time.
   const [slug, setSlug] = useState(sidebarSlug);
   const [latestChangeId, setLatestChangeId] = useState<number | undefined>();
-  const [latestError, setLatestError] = useState('');
+  const [latestError, setLatestError] = useState<unknown>(null);
 
   const readLatest = async () => {
-    setLatestError('');
+    setLatestError(null);
     try {
       const result = await unwrap(
         api.GET('/products/{slug}/latest-change-id', { params: { path: { slug }, header: userHeader() } }),
       );
       setLatestChangeId(result.latestChangeId);
     } catch (err) {
-      setLatestError(errorText(err));
+      setLatestError(err);
     }
   };
 
@@ -182,13 +182,13 @@ export function ActivityFeed() {
   const [pollLimit, setPollLimit] = useState('50');
   const [pollResults, setPollResults] = useState<ChangeEntry[]>([]);
   const [pollLoading, setPollLoading] = useState(false);
-  const [pollError, setPollError] = useState('');
+  const [pollError, setPollError] = useState<unknown>(null);
   const [pollLatest, setPollLatest] = useState<number | undefined>();
   const [pollNext, setPollNext] = useState<number | undefined>();
 
   const handlePoll = async () => {
     setPollLoading(true);
-    setPollError('');
+    setPollError(null);
     const limit = Number(pollLimit);
     try {
       const page = await unwrap(
@@ -208,7 +208,7 @@ export function ActivityFeed() {
       const last = page.changeEntries[page.changeEntries.length - 1];
       setPollNext(page.changeEntries.length < limit || !last ? page.latestChangeId : last.changeId);
     } catch (err) {
-      setPollError(errorText(err));
+      setPollError(err);
     } finally {
       setPollLoading(false);
     }
@@ -231,7 +231,7 @@ export function ActivityFeed() {
           <button className={styles.toggleBtn} onClick={readLatest}>Read latest Change ID</button>
           {latestChangeId !== undefined && <span className={styles.statusText}>Latest Change ID: {latestChangeId}</span>}
         </div>
-        {latestError && <div className={styles.error}>{latestError}</div>}
+        {latestError != null && <ErrorMessage className={styles.error} error={latestError} />}
       </div>
 
       <FilterGroupsEditor applied={filterGroups} onApply={setFilterGroups} />
@@ -271,7 +271,7 @@ export function ActivityFeed() {
           </div>
         </div>
 
-        {liveError && <div className={styles.error}>{liveError}</div>}
+        {liveError != null && <ErrorMessage className={styles.error} error={liveError} />}
 
         <div className={styles.eventList}>
           {entries.length === 0 ? (
@@ -330,7 +330,7 @@ export function ActivityFeed() {
           )}
         </div>
 
-        {pollError && <div className={styles.error}>{pollError}</div>}
+        {pollError != null && <ErrorMessage className={styles.error} error={pollError} />}
 
         <div className={styles.eventList}>
           {pollResults.length === 0 ? (

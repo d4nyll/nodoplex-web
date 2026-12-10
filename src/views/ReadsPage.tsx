@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { shortTitle, api, errorText, unwrap, userHeader, NODE_TYPE_LABELS } from '../api/client';
+import { shortTitle, api, unwrap, userHeader, NODE_TYPE_LABELS } from '../api/client';
 import { useAppContext } from '../components/Layout/AppContext';
 import styles from '../components/ActivityFeed/ActivityFeed.module.css';
+import { ErrorMessage } from '../components/common/ErrorMessage';
 
 type NodeRead = '/products/{slug}/nodes/{id}' | '/products/{slug}/nodes/{id}/edges-from' | '/products/{slug}/nodes/{id}/edges-to';
 type EdgeRead = '/products/{slug}/edges/{id}' | '/products/{slug}/edges/{id}/head' | '/products/{slug}/edges/{id}/tail';
@@ -23,6 +24,7 @@ export function ReadsPage() {
   const [id, setId] = useState('');
   const [includeArchived, setIncludeArchived] = useState(false);
   const [result, setResult] = useState('');
+  const [error, setError] = useState<unknown>(null);
 
   const read = async (name: string, path: NodeRead | EdgeRead) => {
     try {
@@ -30,8 +32,10 @@ export function ReadsPage() {
         api.GET(path, { params: { path: { slug, id: id.trim() }, header: userHeader(), query: { includeArchived } } }),
       );
       setResult(`${name}:\n${JSON.stringify(output, null, 2)}`);
+      setError(null);
     } catch (err) {
-      setResult(`${name}: ${errorText(err)}`);
+      setResult(`${name}:`);
+      setError(err);
     }
   };
 
@@ -83,6 +87,7 @@ export function ReadsPage() {
             </button>
           ))}
         </div>
+        {error != null && <ErrorMessage error={error} />}
         <pre className="mono" style={{ margin: 0, padding: 'var(--space-3) var(--space-4)', fontSize: 'var(--font-xs)', whiteSpace: 'pre-wrap' }}>
           {result || 'Choose an ID and a read.'}
         </pre>

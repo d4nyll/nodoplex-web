@@ -3,7 +3,6 @@ import { X } from 'lucide-react';
 import {
   shortTitle,
   api,
-  errorText,
   splitList,
   unwrap,
   userHeader,
@@ -21,6 +20,7 @@ import { CheckList } from '../common/CheckList';
 import { StatusBadge, BlockedBadge, ArchivedBadge } from '../common/StatusBadge';
 import { useAppContext } from '../Layout/AppContext';
 import styles from './NodeTable.module.css';
+import { ErrorMessage } from '../common/ErrorMessage';
 
 interface NodeTableProps {
   onSelectNode: (nodeId: string) => void;
@@ -102,7 +102,7 @@ export function NodeTable({ onSelectNode }: NodeTableProps) {
   }
 
   const [page, setPage] = useState<{ nodes: Node[]; lastKey?: number } | null>(null);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<unknown>(null);
 
   useEffect(() => {
     if (!slug) return;
@@ -120,12 +120,12 @@ export function NodeTable({ onSelectNode }: NodeTableProps) {
       (result) => {
         if (!current) return;
         setPage(result);
-        setError('');
+        setError(null);
       },
       (err) => {
         if (!current) return;
         setPage(null);
-        setError(errorText(err));
+        setError(err);
       },
     );
     return () => {
@@ -255,7 +255,7 @@ export function NodeTable({ onSelectNode }: NodeTableProps) {
         </div>
       </div>
 
-      {error && <div className={styles.error}>{error}</div>}
+      {error != null && <ErrorMessage className={styles.error} error={error} />}
 
       <div className={styles.tableContainer}>
         <table className={styles.table}>
@@ -275,7 +275,7 @@ export function NodeTable({ onSelectNode }: NodeTableProps) {
             {nodes.length === 0 ? (
               <tr>
                 <td colSpan={8} className={styles.emptyState}>
-                  {page ? 'No Nodes match.' : error ? '' : 'Loading...'}
+                  {page ? 'No Nodes match.' : error != null ? '' : 'Loading...'}
                 </td>
               </tr>
             ) : (

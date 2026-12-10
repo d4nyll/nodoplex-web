@@ -4,7 +4,6 @@ import { X, Plus, ArrowUp, Trash2 } from 'lucide-react';
 import {
   shortTitle,
   api,
-  errorText,
   unwrap,
   userHeader,
   optionalInt,
@@ -21,6 +20,7 @@ import {
 } from '../../api/client';
 import { useAppContext } from '../Layout/AppContext';
 import styles from './CreateNodeDialog.module.css';
+import { ErrorMessage } from '../common/ErrorMessage';
 
 interface NodeFormData {
   title: string;
@@ -62,7 +62,7 @@ export function CreateNodeDialog({ open, onOpenChange, parent, onCreated }: Crea
   const [priorities, setPriorities] = useState<Record<string, string>>({});
   const [chain, setChain] = useState<NodeFormData[]>([emptyForm()]);
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<unknown>(null);
 
   const types = chainTypes(firstType, chain.length);
   const parentType = PARENT_TYPE[firstType];
@@ -101,7 +101,7 @@ export function CreateNodeDialog({ open, onOpenChange, parent, onCreated }: Crea
 
   const handleSubmit = async () => {
     setSubmitting(true);
-    setError('');
+    setError(null);
     try {
       let parents = effectiveParentIds;
       for (const [i, form] of chain.entries()) {
@@ -125,7 +125,7 @@ export function CreateNodeDialog({ open, onOpenChange, parent, onCreated }: Crea
       onOpenChange(false);
       onCreated();
     } catch (err) {
-      setError(errorText(err));
+      setError(err);
       // Show the Nodes of the chain that the server created before the refusal
       onCreated();
     } finally {
@@ -310,7 +310,7 @@ export function CreateNodeDialog({ open, onOpenChange, parent, onCreated }: Crea
             </div>
           </div>
 
-          {error && <div className={styles.error}>{error}</div>}
+          {error != null && <ErrorMessage className={styles.error} error={error} />}
 
           <div className={styles.footer}>
             <Dialog.Close asChild>

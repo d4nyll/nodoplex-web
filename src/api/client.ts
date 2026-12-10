@@ -69,12 +69,18 @@ export async function unwrap<T>(
   );
 }
 
-// The text to show for an error: the refusal code and message of the server,
-// or why the request didn't reach the server
-export function errorText(err: unknown): string {
-  if (err instanceof ApiError) return `${err.code}: ${err.message}`;
-  if (err instanceof TypeError) return `Can't reach the Nodoplex API at ${API_BASE} (${err.message})`;
-  return err instanceof Error ? err.message : String(err);
+// A short heading for a refusal code, e.g. already_connected -> Already connected
+export function codeHeading(code: string): string {
+  const words = code.replace(/^http_/, 'HTTP ').replace(/_/g, ' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+// What to show for an error: the refusal of the server, or why the request
+// didn't reach the server
+export function describeError(err: unknown): { heading: string; message: string; code?: string } {
+  if (err instanceof ApiError) return { heading: codeHeading(err.code), message: err.message, code: err.code };
+  if (err instanceof TypeError) return { heading: "Can't reach the Nodoplex API", message: `${API_BASE} (${err.message})` };
+  return { heading: 'Error', message: err instanceof Error ? err.message : String(err) };
 }
 
 // ── Reads ─────────────────────────────────────────────────────

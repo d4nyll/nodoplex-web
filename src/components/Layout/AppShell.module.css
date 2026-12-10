@@ -38,7 +38,3 @@
   font-size: var(--font-sm);
   text-decoration: underline;
 }
-
-.error {
-  color: var(--color-status-blocked);
-}

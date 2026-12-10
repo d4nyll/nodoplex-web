@@ -1,20 +1,23 @@
 import { useState, useEffect, useCallback } from 'react';
-import { API_BASE, api, errorText, getUserId, unwrap, userHeader, type ChangeEntry } from '../api/client';
+import { API_BASE, ApiError, api, getUserId, unwrap, userHeader, type ChangeEntry } from '../api/client';
 
 export type SubscriptionStatus = 'disconnected' | 'connecting' | 'connected' | 'reconnecting' | 'ended';
 
 // A browser EventSource doesn't expose the body of a refused request. The
 // same request with fetch gets the refusal. If the server accepts it instead,
 // the request is aborted at once.
-async function refusalOf(url: string): Promise<string> {
+async function refusalOf(url: string): Promise<Error> {
   const controller = new AbortController();
   try {
     const response = await fetch(url, { signal: controller.signal });
-    if (response.ok) return `The subscription ended (status ${response.status})`;
+    if (response.ok) return new Error(`The subscription ended (status ${response.status})`);
     const body = (await response.json().catch(() => null)) as { code?: string; message?: string } | null;
-    return `${body?.code ?? response.headers.get('Nodoplex-Error-Code') ?? `http_${response.status}`}: ${body?.message ?? response.statusText}`;
+    return new ApiError(
+      body?.code ?? response.headers.get('Nodoplex-Error-Code') ?? `http_${response.status}`,
+      body?.message ?? response.statusText,
+    );
   } catch (err) {
-    return errorText(err);
+    return err instanceof Error ? err : new Error(String(err));
   } finally {
     controller.abort();
   }
@@ -37,7 +40,7 @@ export function useSubscription({ slug, filterGroups, startChangeId, enabled, ma
   // The Change ID of the last Change Entry that the subscription pushed, which
   // a client stores to continue from it later
   const [lastChangeId, setLastChangeId] = useState<number>();
-  const [error, setError] = useState('');
+  const [error, setError] = useState<unknown>(null);
 
   useEffect(() => {
     if (!enabled || !slug) return;
@@ -65,7 +68,7 @@ export function useSubscription({ slug, filterGroups, startChangeId, enabled, ma
 
         es.onopen = () => {
           setConnectionStatus('connected');
-          setError('');
+          setError(null);
         };
         es.onmessage = (e: MessageEvent<string>) => {
           const entry = JSON.parse(e.data) as ChangeEntry;
@@ -77,7 +80,7 @@ export function useSubscription({ slug, filterGroups, startChangeId, enabled, ma
           es.close();
           setConnectionStatus('ended');
           const body = JSON.parse(e.data) as { code: string; message: string };
-          setError(`${body.code}: ${body.message}`);
+          setError(new ApiError(body.code, body.message));
         });
         es.onerror = () => {
           if (es.readyState !== EventSource.CLOSED) {
@@ -86,13 +89,13 @@ export function useSubscription({ slug, filterGroups, startChangeId, enabled, ma
             return;
           }
           setConnectionStatus('ended');
-          refusalOf(url).then((text) => current && setError(text));
+          refusalOf(url).then((err) => current && setError(err));
         };
       },
       (err) => {
         if (!current) return;
         setConnectionStatus('ended');
-        setError(errorText(err));
+        setError(err);
       },
     );
 
@@ -100,7 +103,7 @@ export function useSubscription({ slug, filterGroups, startChangeId, enabled, ma
       current = false;
       source?.close();
       setConnectionStatus('connecting');
-      setError('');
+      setError(null);
     };
   }, [slug, filterGroups, startChangeId, enabled, maxEntries]);
 

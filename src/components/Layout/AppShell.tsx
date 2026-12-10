@@ -4,9 +4,10 @@ import { Sidebar } from './Sidebar';
 import { CreateNodeDialog } from '../NodeForm/CreateNodeDialog';
 import { CreateProductDialog } from '../NodeForm/CreateProductDialog';
 import { AppContext, type AppContextValue } from './AppContext';
-import { api, errorText, getUserId, saveUserId, unwrap, userHeader, type Node } from '../../api/client';
+import { api, getUserId, saveUserId, unwrap, userHeader, type Node } from '../../api/client';
 import { useProductGraph } from '../../hooks/useProductGraph';
 import styles from './AppShell.module.css';
+import { ErrorMessage } from '../common/ErrorMessage';
 
 const PRODUCT_KEY = 'nodoplex-product';
 
@@ -20,7 +21,7 @@ export function AppShell() {
   const [includeArchived, setIncludeArchived] = useState(false);
   const [products, setProducts] = useState<Node[]>([]);
   const [productsLoaded, setProductsLoaded] = useState(false);
-  const [productsError, setProductsError] = useState('');
+  const [productsError, setProductsError] = useState<unknown>(null);
   const [chosenSlug, setChosenSlug] = useState(() => localStorage.getItem(PRODUCT_KEY) ?? '');
 
   const refresh = useCallback(() => setRefreshKey((k) => k + 1), []);
@@ -37,9 +38,9 @@ export function AppShell() {
         (list) => {
           if (!current) return;
           setProducts(list.products);
-          setProductsError('');
+          setProductsError(null);
         },
-        (err) => current && setProductsError(errorText(err)),
+        (err) => current && setProductsError(err),
       )
       .finally(() => current && setProductsLoaded(true));
     return () => {
@@ -84,8 +85,8 @@ export function AppShell() {
   let notice: ReactNode = null;
   if (!userId) {
     notice = 'Enter a user ID in the sidebar. Nodoplex records it with each change.';
-  } else if (productsError) {
-    notice = <span className={styles.error}>{productsError}</span>;
+  } else if (productsError != null) {
+    notice = <ErrorMessage error={productsError} />;
   } else if (!slug) {
     notice = productsLoaded ? (
       <>

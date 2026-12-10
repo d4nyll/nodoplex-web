@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { TriangleAlert } from 'lucide-react';
-import { shortTitle, api, errorText, listAllNodes, unwrap, userHeader, type Edge, type Node } from '../../api/client';
+import { shortTitle, api, listAllNodes, unwrap, userHeader, type Edge, type Node } from '../../api/client';
 import { TypeBadge } from '../common/TypeBadge';
+import { ErrorMessage } from '../common/ErrorMessage';
 import styles from './CascadeDeleteDialog.module.css';
 
 // What a cascade delete does, in the order it does it
@@ -96,7 +97,9 @@ interface CascadeDeleteDialogProps {
 
 export function CascadeDeleteDialog({ open, onOpenChange, slug, node, onDeleted, onProgress }: CascadeDeleteDialogProps) {
   const [plan, setPlan] = useState<Plan | null>(null);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<unknown>(null);
+  // Set when the cascade stopped part of the way
+  const [stopped, setStopped] = useState(false);
   const [done, setDone] = useState(0);
   const [running, setRunning] = useState(false);
 
@@ -105,12 +108,13 @@ export function CascadeDeleteDialog({ open, onOpenChange, slug, node, onDeleted,
     let current = true;
     makePlan(slug, node.id).then(
       (p) => current && setPlan(p),
-      (err) => current && setError(errorText(err)),
+      (err) => current && setError(err),
     );
     return () => {
       current = false;
       setPlan(null);
-      setError('');
+      setError(null);
+      setStopped(false);
       setDone(0);
     };
   }, [open, slug, node.id]);
@@ -118,7 +122,8 @@ export function CascadeDeleteDialog({ open, onOpenChange, slug, node, onDeleted,
   const run = async () => {
     if (!plan) return;
     setRunning(true);
-    setError('');
+    setError(null);
+    setStopped(false);
     try {
       for (const e of plan.edges) {
         // Each write can change the versions of the Nodes around it, so read the version just before
@@ -137,7 +142,8 @@ export function CascadeDeleteDialog({ open, onOpenChange, slug, node, onDeleted,
       }
       onDeleted();
     } catch (err) {
-      setError(`Stopped: ${errorText(err)}. The deletes before this one stay done.`);
+      setError(err);
+      setStopped(true);
     } finally {
       setRunning(false);
       onProgress();
@@ -164,7 +170,7 @@ export function CascadeDeleteDialog({ open, onOpenChange, slug, node, onDeleted,
               {node.type === 'product' && ' This deletes the Product.'}
             </p>
 
-            {!plan && !error && <p>Reading the Nodes and Edges to delete...</p>}
+            {!plan && error == null && <p>Reading the Nodes and Edges to delete...</p>}
 
             {plan && (
               <>
@@ -195,7 +201,13 @@ export function CascadeDeleteDialog({ open, onOpenChange, slug, node, onDeleted,
             )}
 
             {running && <p>Deleting: {done} of {total} done</p>}
-            {error && <p className={styles.error}>{error}</p>}
+            {error != null && (
+              <ErrorMessage
+                className={styles.error}
+                error={error}
+                note={stopped ? 'The cascade stopped here. The deletes before this one stay done.' : undefined}
+              />
+            )}
           </div>
 
           <div className={styles.footer}>

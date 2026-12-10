@@ -16,7 +16,6 @@ import { Search, Sparkles } from 'lucide-react';
 import {
   shortTitle,
   api,
-  errorText,
   unwrap,
   userHeader,
   STATUSES,
@@ -30,6 +29,7 @@ import { TypeBadge } from '../common/TypeBadge';
 import { KanbanColumn } from './KanbanColumn';
 import { KanbanCard } from './KanbanCard';
 import styles from './KanbanBoard.module.css';
+import { ErrorMessage } from '../common/ErrorMessage';
 
 // The Types of the work items on the board
 const BOARD_TYPES: NodeType[] = ['task', 'subtask'];
@@ -52,7 +52,7 @@ export function KanbanBoard({ onSelectNode }: KanbanBoardProps) {
   const { graph, graphLoading, graphError, slug, refresh } = useAppContext();
   const [search, setSearch] = useState('');
   const [activeNode, setActiveNode] = useState<Node | null>(null);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<unknown>(null);
   // The status of a dropped card until the graph is read again
   const [pending, setPending] = useState<{ id: string; status: Status; graph: ProductGraph } | null>(null);
   // undefined while the read runs, null if the Product has no available leaf
@@ -68,7 +68,7 @@ export function KanbanBoard({ onSelectNode }: KanbanBoardProps) {
     let current = true;
     unwrap(api.GET('/products/{slug}/next-work', { params: { path: { slug }, header: userHeader() } })).then(
       (result) => current && setNextWork(result.node ?? null),
-      (err) => current && setError(errorText(err)),
+      (err) => current && setError(err),
     );
     return () => {
       current = false;
@@ -107,7 +107,7 @@ export function KanbanBoard({ onSelectNode }: KanbanBoardProps) {
     // The server refuses the write if the Node isn't a leaf, or if a done
     // leaf would be blocked. The card then moves back.
     setPending({ id: node.id, status: targetStatus, graph });
-    setError('');
+    setError(null);
     try {
       await unwrap(
         api.PATCH('/products/{slug}/nodes/{id}', {
@@ -116,7 +116,7 @@ export function KanbanBoard({ onSelectNode }: KanbanBoardProps) {
         }),
       );
     } catch (err) {
-      setError(errorText(err));
+      setError(err);
       setPending(null);
     }
     refresh();
@@ -151,7 +151,7 @@ export function KanbanBoard({ onSelectNode }: KanbanBoardProps) {
         </div>
       </div>
 
-      {(error || graphError) && <div className={styles.error}>{error || graphError}</div>}
+      {(error ?? graphError) != null && <ErrorMessage className={styles.error} error={error ?? graphError} />}
 
       {graphLoading && graph.nodes.length === 0 ? (
         <div className={styles.loading}>Loading tasks...</div>

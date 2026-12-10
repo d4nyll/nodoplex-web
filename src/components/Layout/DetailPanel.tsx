@@ -17,7 +17,6 @@ import {
   shortTitle,
   api,
   ApiError,
-  errorText,
   unwrap,
   userHeader,
   STATUSES,
@@ -36,6 +35,7 @@ import { LinkNodeDialog } from '../NodeForm/LinkNodeDialog';
 import { CascadeDeleteDialog } from './CascadeDeleteDialog';
 import { useAppContext } from './AppContext';
 import styles from './DetailPanel.module.css';
+import { ErrorMessage } from '../common/ErrorMessage';
 
 interface DetailPanelProps {
   nodeId: string;
@@ -115,7 +115,7 @@ export function DetailPanel({ nodeId, onClose, onNavigate }: DetailPanelProps) {
 
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<unknown>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [linkDialogOpen, setLinkDialogOpen] = useState(false);
   // True after the server refuses a delete with has_incoming_edges
@@ -139,7 +139,7 @@ export function DetailPanel({ nodeId, onClose, onNavigate }: DetailPanelProps) {
     setEditing(false);
     setConfirmDelete(false);
     setCascadeOffered(false);
-    setError('');
+    setError(null);
   }
 
   if (!node) {
@@ -165,12 +165,12 @@ export function DetailPanel({ nodeId, onClose, onNavigate }: DetailPanelProps) {
   // the graph again. Returns true if each request succeeded.
   const write = async (requests: () => Promise<unknown>): Promise<boolean> => {
     setBusy(true);
-    setError('');
+    setError(null);
     try {
       await requests();
       return true;
     } catch (err) {
-      setError(errorText(err));
+      setError(err);
       return false;
     } finally {
       setBusy(false);
@@ -373,7 +373,7 @@ export function DetailPanel({ nodeId, onClose, onNavigate }: DetailPanelProps) {
         </div>
 
         <div className={styles.body}>
-          {error && <div className={styles.error}>{error}</div>}
+          {error != null && <ErrorMessage className={styles.error} error={error} />}
           {cascadeOffered && (
             <button className={styles.cascadeBtn} onClick={() => setCascadeOpen(true)}>
               Cascade delete: delete this Node and everything below it

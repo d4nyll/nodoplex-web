@@ -4,7 +4,6 @@ import { X } from 'lucide-react';
 import {
   shortTitle,
   api,
-  errorText,
   unwrap,
   userHeader,
   optionalInt,
@@ -16,6 +15,7 @@ import {
 import { TypeBadge } from '../common/TypeBadge';
 import { useAppContext } from '../Layout/AppContext';
 import styles from './LinkNodeDialog.module.css';
+import { ErrorMessage } from '../common/ErrorMessage';
 
 type Relation = 'prerequisite' | 'dependent' | 'parent' | 'child';
 
@@ -42,7 +42,7 @@ export function LinkNodeDialog({ open, onOpenChange, node, onLinked }: LinkNodeD
   const [target, setTarget] = useState<Node | null>(null);
   const [priority, setPriority] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<unknown>(null);
 
   const relations = (Object.keys(RELATION_LABELS) as Relation[]).filter(
     (r) => (r !== 'parent' || PARENT_TYPE[node.type]) && (r !== 'child' || CHILD_TYPE[node.type]),
@@ -78,7 +78,7 @@ export function LinkNodeDialog({ open, onOpenChange, node, onLinked }: LinkNodeD
   const handleSubmit = async () => {
     if (!target) return;
     setSubmitting(true);
-    setError('');
+    setError(null);
     try {
       const hierarchical = relation === 'parent' || relation === 'child';
       const thisIsTail = relation === 'prerequisite' || relation === 'parent';
@@ -101,7 +101,7 @@ export function LinkNodeDialog({ open, onOpenChange, node, onLinked }: LinkNodeD
       onOpenChange(false);
       onLinked();
     } catch (err) {
-      setError(errorText(err));
+      setError(err);
     } finally {
       setSubmitting(false);
     }
@@ -187,7 +187,7 @@ export function LinkNodeDialog({ open, onOpenChange, node, onLinked }: LinkNodeD
               </div>
             </div>
 
-            {error && <div className={styles.error}>{error}</div>}
+            {error != null && <ErrorMessage className={styles.error} error={error} />}
           </div>
 
           <div className={styles.footer}>

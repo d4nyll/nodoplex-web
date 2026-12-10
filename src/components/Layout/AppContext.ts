@@ -9,7 +9,7 @@ export interface AppContextValue {
   includeArchived: boolean;
   graph: ProductGraph;
   graphLoading: boolean;
-  graphError: string;
+  graphError: unknown;
   refreshKey: number;
   // Reads the Products and the graph again, e.g. after a write
   refresh: () => void;
@@ -23,7 +23,7 @@ export const AppContext = createContext<AppContextValue>({
   includeArchived: false,
   graph: EMPTY_GRAPH,
   graphLoading: false,
-  graphError: '',
+  graphError: null,
   refreshKey: 0,
   refresh: () => {},
   openCreateDialog: () => {},
