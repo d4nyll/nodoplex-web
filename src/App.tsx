@@ -4,6 +4,7 @@ import { GraphPage } from './views/GraphPage';
 import { TableView } from './views/TableView';
 import { KanbanPage } from './views/KanbanPage';
 import { ActivityPage } from './views/ActivityPage';
+import { ReadsPage } from './views/ReadsPage';
 
 export default function App() {
   return (
@@ -14,6 +15,7 @@ export default function App() {
           <Route path="table" element={<TableView />} />
           <Route path="kanban" element={<KanbanPage />} />
           <Route path="activity" element={<ActivityPage />} />
+          <Route path="reads" element={<ReadsPage />} />
         </Route>
       </Routes>
     </BrowserRouter>

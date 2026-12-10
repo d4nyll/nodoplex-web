@@ -4,6 +4,7 @@ import {
   Table2,
   Columns3,
   Activity,
+  FileSearch,
   Sun,
   Moon,
   PanelLeftClose,
@@ -34,6 +35,7 @@ const navItems = [
   { to: '/table', label: 'Table', icon: Table2 },
   { to: '/kanban', label: 'Kanban', icon: Columns3 },
   { to: '/activity', label: 'Activity', icon: Activity },
+  { to: '/reads', label: 'Reads by ID', icon: FileSearch },
 ];
 
 export function Sidebar({
