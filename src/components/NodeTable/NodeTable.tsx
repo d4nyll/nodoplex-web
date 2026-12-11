@@ -55,6 +55,13 @@ export function NodeTable({ onSelectNode }: NodeTableProps) {
   const { graph, slug, includeArchived, refreshKey } = useAppContext();
 
   // Filters
+  const [search, setSearch] = useState('');
+  // The search that the query sends, 300 ms after the last keystroke
+  const [sentSearch, setSentSearch] = useState('');
+  useEffect(() => {
+    const timer = setTimeout(() => setSentSearch(search), 300);
+    return () => clearTimeout(timer);
+  }, [search]);
   const [types, setTypes] = useState<NodeType[]>([]);
   const [statuses, setStatuses] = useState<Status[]>([]);
   const [assignees, setAssignees] = useState('');
@@ -79,6 +86,7 @@ export function NodeTable({ onSelectNode }: NodeTableProps) {
   const [limit, setLimit] = useState('25');
 
   const query: ListNodesQuery = {
+    search: sentSearch || undefined,
     type: types.length > 0 ? types : undefined,
     status: statuses.length > 0 ? statuses : undefined,
     assignee: userValues(assignees, noAssignee),
@@ -144,6 +152,15 @@ export function NodeTable({ onSelectNode }: NodeTableProps) {
   return (
     <div className={styles.wrapper}>
       <div className={styles.filters}>
+        <div className={styles.filterRow}>
+          <span className={styles.filterLabel}>Search</span>
+          <input
+            className={styles.searchInput}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Text in the title or description"
+          />
+        </div>
         <div className={styles.filterRow}>
           <span className={styles.filterLabel}>Type</span>
           <CheckList options={TYPE_OPTIONS} values={types} onChange={setTypes} />
