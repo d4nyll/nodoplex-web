@@ -8,8 +8,7 @@ import {
   MarkerType,
   useNodesState,
   useEdgesState,
-  applyNodeChanges,
-  type NodeChange,
+  type NodeChangeset,
   type Node as RFNode,
   type Edge as RFEdge,
   type NodeMouseHandler,
@@ -172,12 +171,12 @@ export function GraphView({ onSelectNode, selectedNodeId }: GraphViewProps) {
   // of the whole graph, when React Flow has measured the Nodes, lay it out
   // again with the measured sizes.
   const handleNodesChange = useCallback(
-    (changes: NodeChange<RFNode>[]) => {
-      const measured = changes.some((c) => c.type === 'dimensions' && c.dimensions);
+    (changes: NodeChangeset<RFNode>) => {
+      const measured = changes.getByType('dimensions').some((c) => c.dimensions);
       if (!measured || !layoutPending.current) return onNodesChange(changes);
       layoutPending.current = false;
       const hierarchical = rfEdges.filter((e) => !e.animated);
-      setRfNodes((nodes) => getLayoutedElements(applyNodeChanges(changes, nodes), hierarchical).nodes);
+      setRfNodes((nodes) => getLayoutedElements(changes.applyTo(nodes), hierarchical).nodes);
     },
     [onNodesChange, rfEdges, setRfNodes],
   );
@@ -422,6 +421,8 @@ export function GraphView({ onSelectNode, selectedNodeId }: GraphViewProps) {
             deleteKeyCode={null}
             nodeTypes={nodeTypes}
             fitView
+            // Light React Flow colors in both app themes; React Flow would otherwise follow the app theme
+            forceColorMode="light"
             proOptions={{ hideAttribution: true }}
             minZoom={0.1}
             maxZoom={2}
