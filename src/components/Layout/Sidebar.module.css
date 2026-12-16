@@ -9,7 +9,8 @@
   display: flex;
   flex-direction: column;
   transition: width 0.2s ease;
-  z-index: 10;
+  /* Above the overlay of the detail panel, so a click in the sidebar works while the panel is open */
+  z-index: 51;
   overflow: hidden;
 }
 
