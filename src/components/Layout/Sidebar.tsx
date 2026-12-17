@@ -1,6 +1,7 @@
 import { NavLink } from 'react-router';
 import {
   Network,
+  Axis3d,
   Table2,
   Columns3,
   Activity,
@@ -32,7 +33,8 @@ interface SidebarProps {
 }
 
 const navItems = [
-  { to: '/', label: 'Graph', icon: Network },
+  { to: '/', label: '2D Graph', icon: Network },
+  { to: '/3d', label: '3D Graph', icon: Axis3d },
   { to: '/table', label: 'Table', icon: Table2 },
   { to: '/kanban', label: 'Kanban', icon: Columns3 },
   { to: '/activity', label: 'Activity', icon: Activity },

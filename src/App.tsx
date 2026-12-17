@@ -11,7 +11,8 @@ export default function App() {
     <BrowserRouter>
       <Routes>
         <Route element={<AppShell />}>
-          <Route index element={<GraphPage />} />
+          <Route index element={<GraphPage dimensions={2} />} />
+          <Route path="3d" element={<GraphPage dimensions={3} />} />
           <Route path="table" element={<TableView />} />
           <Route path="kanban" element={<KanbanPage />} />
           <Route path="activity" element={<ActivityPage />} />

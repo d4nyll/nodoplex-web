@@ -2,12 +2,12 @@ import { useState } from 'react';
 import { GraphView } from '../components/GraphView/GraphView';
 import { DetailPanel } from '../components/Layout/DetailPanel';
 
-export function GraphPage() {
+export function GraphPage({ dimensions }: { dimensions: 2 | 3 }) {
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
 
   return (
     <>
-      <GraphView onSelectNode={setSelectedNodeId} selectedNodeId={selectedNodeId} />
+      <GraphView dimensions={dimensions} onSelectNode={setSelectedNodeId} selectedNodeId={selectedNodeId} />
       {selectedNodeId && (
         <DetailPanel
           nodeId={selectedNodeId}
