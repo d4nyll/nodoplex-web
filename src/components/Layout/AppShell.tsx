@@ -1,6 +1,7 @@
 import { useState, useCallback, useEffect, type ReactNode } from 'react';
 import { Outlet } from 'react-router';
 import { Sidebar } from './Sidebar';
+import { UserIdDialog } from './UserIdDialog';
 import { CreateNodeDialog } from '../NodeForm/CreateNodeDialog';
 import { CreateProductDialog } from '../NodeForm/CreateProductDialog';
 import { AppContext, type AppContextValue } from './AppContext';
@@ -82,10 +83,10 @@ export function AppShell() {
     openCreateDialog,
   };
 
+  if (!userId) return <UserIdDialog onSubmit={changeUserId} />;
+
   let notice: ReactNode = null;
-  if (!userId) {
-    notice = 'Enter a user ID in the sidebar. Nodoplex records it with each change.';
-  } else if (productsError != null) {
+  if (productsError != null) {
     notice = <ErrorMessage error={productsError} />;
   } else if (!slug) {
     notice = productsLoaded ? (
